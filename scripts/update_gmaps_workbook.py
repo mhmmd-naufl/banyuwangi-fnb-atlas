@@ -22,6 +22,27 @@ DEFAULT_WORKBOOK = ROOT / "data" / "reference" / "survei_diisi.xlsx"
 DEFAULT_OUTPUT = ROOT / "data" / "reference" / "survei_diisi_detail.xlsx"
 DEFAULT_DETAILS = ROOT / "data" / "raw" / "gmaps_details_full.jsonl"
 RAW_GLOB = str(ROOT / "data" / "raw" / "gmaps_poi_*.jsonl")
+SURVEY_GMAPS_COLUMNS = [
+    ("gmaps_source_id", 42),
+    ("gmaps_kategori_sumber", 26),
+    ("gmaps_rating", 14),
+    ("gmaps_review_count", 18),
+    ("gmaps_status_buka", 20),
+    ("gmaps_status_detail", 32),
+    ("gmaps_alamat_detail", 52),
+    ("gmaps_jam_buka_mingguan_json", 58),
+    ("gmaps_website", 42),
+    ("gmaps_menu_labels_json", 42),
+    ("gmaps_menu_links_json", 58),
+    ("gmaps_layanan_json", 36),
+    ("gmaps_atribut_usaha_json", 58),
+    ("gmaps_label_harga_json", 52),
+    ("gmaps_detail_status", 20),
+    ("gmaps_collected_at", 26),
+    ("gmaps_detail_collected_at", 26),
+    ("gmaps_url", 70),
+    ("gmaps_queries_json", 46),
+]
 DETAIL_COLUMNS = [
     ("Rating Maps", 14),
     ("Jumlah ulasan Maps", 18),
@@ -61,7 +82,11 @@ def _merge_cards() -> dict[str, dict[str, Any]]:
         if not sid:
             continue
         current = merged.setdefault(sid, {})
-        for field in ("rating", "review_count", "status_sumber", "alamat", "url", "kategori_sumber"):
+        current["queries"] = sorted(set(current.get("queries") or []) | set(item.get("queries") or []))
+        for field in (
+            "rating", "review_count", "status_sumber", "alamat", "url",
+            "kategori_sumber", "collected_at",
+        ):
             if current.get(field) in (None, "") and item.get(field) not in (None, ""):
                 current[field] = item[field]
     return merged
@@ -80,6 +105,21 @@ def _json_cell(value: Any) -> str | None:
     if value in (None, "", [], {}):
         return None
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _normalize_map_status(value: str | None) -> str | None:
+    if not value:
+        return None
+    low = value.strip().casefold()
+    if low.startswith("segera"):
+        return "segera_tutup"
+    if low.startswith("sementara"):
+        return "sementara_tutup"
+    if low.startswith("tutup"):
+        return "tutup"
+    if low.startswith("buka"):
+        return "buka"
+    return "lainnya"
 
 
 def _add_input_validations(ws, header_columns: dict[str, int]) -> int:
@@ -143,6 +183,50 @@ def _add_input_validations(ws, header_columns: dict[str, int]) -> int:
         add(validation, column)
         for row in range(2, last_row + 1):
             ws.cell(row, header_columns[field]).number_format = "#,##0"
+
+    if "gmaps_status_buka" in header_columns:
+        column = get_column_letter(header_columns["gmaps_status_buka"])
+        status_validation = DataValidation(
+            type="list",
+            formula1='"buka,tutup,segera_tutup,sementara_tutup,lainnya"',
+            allow_blank=True,
+            showErrorMessage=True,
+            errorTitle="Status tidak valid",
+            error="Pilih salah satu status Google Maps.",
+        )
+        add(status_validation, column)
+
+    if "gmaps_rating" in header_columns:
+        column = get_column_letter(header_columns["gmaps_rating"])
+        rating_validation = DataValidation(
+            type="decimal",
+            operator="between",
+            formula1="0",
+            formula2="5",
+            allow_blank=True,
+            showErrorMessage=True,
+            errorTitle="Rating tidak valid",
+            error="Rating Maps harus berada pada rentang 0 sampai 5.",
+        )
+        add(rating_validation, column)
+        for row in range(2, last_row + 1):
+            ws.cell(row, header_columns["gmaps_rating"]).number_format = "0.0"
+
+    if "gmaps_review_count" in header_columns:
+        column = get_column_letter(header_columns["gmaps_review_count"])
+        count_validation = DataValidation(
+            type="whole",
+            operator="between",
+            formula1="0",
+            formula2="100000000",
+            allow_blank=True,
+            showErrorMessage=True,
+            errorTitle="Jumlah ulasan tidak valid",
+            error="Jumlah ulasan harus angka bulat nol atau lebih.",
+        )
+        add(count_validation, column)
+        for row in range(2, last_row + 1):
+            ws.cell(row, header_columns["gmaps_review_count"]).number_format = "#,##0"
     return len(ws.data_validations.dataValidation)
 
 
@@ -220,6 +304,16 @@ def update_workbook(
     if "Survei" in wb.sheetnames:
         survey_ws = wb["Survei"]
         survey_headers = {str(cell.value): cell.column for cell in survey_ws[1] if cell.value}
+        for title, width in SURVEY_GMAPS_COLUMNS:
+            if title not in survey_headers:
+                column = survey_ws.max_column + 1
+                cell = survey_ws.cell(1, column, title)
+                cell.fill = PatternFill("solid", fgColor="5B6470")
+                cell.font = Font(bold=True, color="FFFFFF")
+                cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+                survey_headers[title] = column
+            survey_ws.column_dimensions[get_column_letter(survey_headers[title])].width = width
+
         candidate_name_col = headers.get("Nama kandidat")
         candidate_category_col = headers.get("Kategori perkiraan")
         if candidate_name_col and "nama_tempat" in survey_headers:
@@ -229,16 +323,26 @@ def update_workbook(
                 if candidate_name:
                     by_name.setdefault(str(candidate_name).strip().casefold(), []).append(candidate_row)
 
+            survey_gmaps_coverage = {title: 0 for title, _ in SURVEY_GMAPS_COLUMNS}
+            survey_maps_rows_filled = 0
             for survey_row in range(2, survey_ws.max_row + 1):
                 survey_name = survey_ws.cell(survey_row, survey_headers["nama_tempat"]).value
                 if not survey_name:
                     continue
-                matches = by_name.get(str(survey_name).strip().casefold(), [])
-                # Nama cabang yang berulang tidak dicocokkan otomatis agar alamat tak tertukar.
-                if len(matches) != 1:
-                    continue
-                candidate_row = matches[0]
+                survey_key = str(survey_name).strip().casefold()
+                same_row_name = ws.cell(survey_row, candidate_name_col).value if survey_row <= ws.max_row else None
+                if same_row_name and str(same_row_name).strip().casefold() == survey_key:
+                    candidate_row = survey_row
+                else:
+                    matches = by_name.get(survey_key, [])
+                    # Nama cabang yang sama hanya dipasangkan jika barisnya masih sejajar.
+                    if len(matches) != 1:
+                        continue
+                    candidate_row = matches[0]
+
                 sid = ws.cell(candidate_row, headers["ID internal"]).value
+                if not sid:
+                    continue
                 card = cards.get(str(sid), {})
                 detail_record = details.get(str(sid), {})
                 detail = detail_record.get("detail") or {}
@@ -257,6 +361,54 @@ def update_workbook(
                         survey_ws.cell(survey_row, category_col, category)
                         survey_category_filled += 1
 
+                source_url_col = headers.get("URL Maps")
+                map_attributes = list(detail.get("business_attributes") or [])
+                map_menu_labels = list(detail.get("menu_labels") or [])
+                if not map_menu_labels:
+                    map_menu_labels = [value for value in map_attributes if str(value).lower().startswith("menu ")]
+                map_attributes = [
+                    value for value in map_attributes
+                    if value not in map_menu_labels and str(value).lower() != "menu"
+                ]
+                map_menu_links = list(detail.get("menu_links") or [])
+                if not map_menu_links:
+                    map_menu_links = [
+                        link for link in detail.get("business_links") or []
+                        if not str(link.get("label", "")).lower().startswith(("situs web:", "website:"))
+                    ]
+                survey_map_values = {
+                    "gmaps_source_id": sid,
+                    "gmaps_kategori_sumber": card.get("kategori_sumber"),
+                    "gmaps_rating": card.get("rating"),
+                    "gmaps_review_count": card.get("review_count"),
+                    "gmaps_status_buka": _normalize_map_status(card.get("status_sumber")),
+                    "gmaps_status_detail": card.get("status_sumber"),
+                    "gmaps_alamat_detail": detail.get("alamat_detail"),
+                    "gmaps_jam_buka_mingguan_json": _json_cell(detail.get("opening_hours")),
+                    "gmaps_website": detail.get("website"),
+                    "gmaps_menu_labels_json": _json_cell(map_menu_labels),
+                    "gmaps_menu_links_json": _json_cell(map_menu_links),
+                    "gmaps_layanan_json": _json_cell(detail.get("service_options")),
+                    "gmaps_atribut_usaha_json": _json_cell(map_attributes),
+                    "gmaps_label_harga_json": _json_cell(detail.get("price_labels")),
+                    "gmaps_detail_status": detail_record.get("detail_status"),
+                    "gmaps_collected_at": card.get("collected_at"),
+                    "gmaps_detail_collected_at": detail_record.get("detail_collected_at"),
+                    "gmaps_url": ws.cell(candidate_row, source_url_col).value if source_url_col else card.get("url"),
+                    "gmaps_queries_json": _json_cell(card.get("queries")),
+                }
+                for title, value in survey_map_values.items():
+                    cell = survey_ws.cell(survey_row, survey_headers[title], value)
+                    if title in ("gmaps_url", "gmaps_website") and isinstance(value, str) and value.startswith("http"):
+                        cell.hyperlink = value
+                        cell.style = "Hyperlink"
+                    if value not in (None, "", [], {}):
+                        survey_gmaps_coverage[title] += 1
+                survey_maps_rows_filled += 1
+
+            coverage.update(survey_gmaps_coverage)
+            coverage["Survei baris terisi data Maps"] = survey_maps_rows_filled
+
         validation_count = _add_input_validations(survey_ws, survey_headers)
         survey_ws.freeze_panes = "C2"
         survey_ws.auto_filter.ref = f"A1:{get_column_letter(survey_ws.max_column)}{survey_ws.max_row}"
@@ -270,10 +422,13 @@ def update_workbook(
 
     if "Petunjuk" in wb.sheetnames:
         info = wb["Petunjuk"]["B2"]
-        current = str(info.value or "")
-        extra = "Rating Maps dipisah dari rating rasa pribadi. Nama/alamat/kategori kandidat boleh dipakai untuk persiapan, tetapi kolom observasi harus diisi setelah kunjungan. Dropdown dan validasi angka/tanggal tersedia. Detail Maps bersifat internal; nomor telepon dan data reviewer tidak dikumpulkan."
-        if extra not in current:
-            info.value = f"{current} {extra}".strip()
+        info.value = (
+            "Nama/alamat/kategori dan kolom gmaps_* adalah kandidat/snapshot Google Maps; "
+            "verifikasi sebelum dipakai. Rating Maps terpisah dari rating rasa. Harga aktual, "
+            "fasilitas saat kunjungan, tanggal/ID survei, dan observasi lainnya diisi setelah "
+            "kunjungan. Dropdown dan validasi angka/tanggal tersedia. Data Maps bersifat "
+            "internal; nomor HP dan identitas/konten reviewer tidak dikumpulkan."
+        )
         info.alignment = Alignment(vertical="top", wrap_text=True)
         wb["Petunjuk"].row_dimensions[2].height = 72
 

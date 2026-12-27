@@ -12,7 +12,7 @@
 Cara pakai:
 
 1. Master: `survei_template.xlsx`. Salinan kerja yang sudah disiapkan: `survei_diisi.xlsx` (jangan ditimpa dari master).
-2. Di `survei_diisi.xlsx`, cek sheet `Daftar_CoffeeShop` untuk daftar dan sumber; sheet `Survei` sudah berisi nama/alamat kandidat. Baris kandidat belum berarti sudah dikunjungi—lengkapi sebagai survei setelah kunjungan, dan hapus/abaikan yang bukan coffee shop.
+2. Di `survei_diisi.xlsx`, cek sheet `Daftar_CoffeeShop` untuk daftar/sumber; sheet `Survei` berisi nama, alamat, kategori kandidat, serta kolom `gmaps_*` hasil Maps. `gmaps_*` adalah snapshot internal, bukan observasi lapangan. Baris kandidat belum berarti sudah dikunjungi—lengkapi data survei setelah kunjungan, dan hapus/abaikan yang bukan coffee shop.
 3. Kolom kategori, format, fasilitas ya/tidak, parkir, noise, mesin espresso, dan rating rasa punya dropdown. Tanggal serta kolom angka tervalidasi; harga isi angka saja tanpa `Rp`/titik (contoh: `18000`). Kolom multi-isian (`speciality_tags`, `metode_seduh`, `segmen_pengunjung`, menu lain) tetap teks dipisah `;` agar bisa memilih lebih dari satu.
 4. `speciality_tags` dipisah `;`, contoh: `specialty_coffee;wifi_kerja;outdoor`.
 5. `daftar_menu_kopi_lain` dipisah `;`, contoh: `V60 Gayo 30000;Cold Brew 28000`.
