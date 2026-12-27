@@ -24,6 +24,10 @@ output/*
 ~$*
 *.tmp
 
+# Salinan survei terisi berisi kandidat Google Maps + data lapangan lokal
+# (internal; jangan ikut commit/publikasi mentah)
+data/reference/survei_diisi.xlsx
+
 # OS / editor
 .DS_Store
 Thumbs.db
