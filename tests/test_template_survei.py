@@ -43,6 +43,10 @@ class TestTemplateSurvei(unittest.TestCase):
 
     def test_ada_dropdown_dan_tanpa_csv(self):
         self.assertGreaterEqual(len(self.ws.data_validations.dataValidation), 10)
+        by_range = {str(dv.sqref): dv for dv in self.ws.data_validations.dataValidation}
+        self.assertEqual(by_range["N2:N500"].formula1, '"ada,tidak ada"')
+        self.assertEqual(by_range["Q2:Q500"].formula1, '"punya,tidak punya"')
+        self.assertEqual(by_range["Y2:Y500"].formula1, '"punya,tidak punya"')
         self.assertFalse((TEMPLATE.parent / "survei_template.csv").exists())
 
     def test_sheet_daftar_berisi_pilihan(self):

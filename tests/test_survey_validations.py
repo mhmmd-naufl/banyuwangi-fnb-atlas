@@ -29,6 +29,15 @@ class TestSurveyInputValidations(unittest.TestCase):
             "kapasitas_kursi": 13,
             "jumlah_staf": 24,
             "keramaian_30menit": 29,
+            "indoor": 14,
+            "outdoor": 15,
+            "wifi": 17,
+            "colokan_listrik": 18,
+            "mushola": 19,
+            "toilet": 20,
+            "smoking_area": 21,
+            "ruang_meeting": 22,
+            "mesin_espresso": 25,
             "gmaps_rating": 38,
             "gmaps_review_count": 39,
             "gmaps_status_buka": 40,
@@ -36,7 +45,7 @@ class TestSurveyInputValidations(unittest.TestCase):
 
     def test_tanggal_dan_angka_divalidasi(self):
         count = _add_input_validations(self.ws, self.headers)
-        self.assertEqual(count, 12)
+        self.assertEqual(count, 21)
         by_range = {str(dv.sqref): dv for dv in self.ws.data_validations.dataValidation}
         self.assertEqual(by_range["B2:B717"].type, "date")
         self.assertEqual(by_range["G2:G717"].type, "whole")
@@ -44,6 +53,9 @@ class TestSurveyInputValidations(unittest.TestCase):
         self.assertEqual(by_range["AL2:AL717"].type, "decimal")
         self.assertEqual(by_range["AM2:AM717"].type, "whole")
         self.assertEqual(by_range["AN2:AN717"].type, "list")
+        self.assertEqual(by_range["N2:N717"].formula1, '"ada,tidak ada"')
+        self.assertEqual(by_range["Q2:Q717"].formula1, '"punya,tidak punya"')
+        self.assertEqual(by_range["Y2:Y717"].formula1, '"punya,tidak punya"')
 
     def test_idempotent_tidak_menggandakan_validasi(self):
         first = _add_input_validations(self.ws, self.headers)

@@ -138,6 +138,38 @@ def _add_input_validations(ws, header_columns: dict[str, int]) -> int:
         dv.add(f"{column}2:{column}{last_row}")
         existing.append(f"{column}2:{column}{last_row}")
 
+    binary_choices = {
+        "indoor": ["ada", "tidak ada"],
+        "outdoor": ["ada", "tidak ada"],
+        "wifi": ["punya", "tidak punya"],
+        "colokan_listrik": ["punya", "tidak punya"],
+        "mushola": ["ada", "tidak ada"],
+        "toilet": ["ada", "tidak ada"],
+        "smoking_area": ["ada", "tidak ada"],
+        "ruang_meeting": ["ada", "tidak ada"],
+        "mesin_espresso": ["punya", "tidak punya"],
+    }
+    for field, choices in binary_choices.items():
+        if field not in header_columns:
+            continue
+        column = get_column_letter(header_columns[field])
+        formula = '"' + ",".join(choices) + '"'
+        matching = [dv for dv in ws.data_validations.dataValidation if f"{column}2:" in str(dv.sqref)]
+        if matching:
+            for dv in matching:
+                if dv.type == "list":
+                    dv.formula1 = formula
+            continue
+        validation = DataValidation(
+            type="list",
+            formula1=formula,
+            allow_blank=True,
+            showErrorMessage=True,
+            errorTitle="Pilihan tidak valid",
+            error="Pilih salah satu opsi dropdown.",
+        )
+        add(validation, column)
+
     date_col = get_column_letter(header_columns["tanggal_kunjungan"])
     date_validation = DataValidation(
         type="date",

@@ -48,7 +48,8 @@ TAGS = [
 ]
 SEGMEN = ["pelajar", "mahasiswa", "pekerja remote", "keluarga", "wisatawan", "nongkrong", "komunitas"]
 
-YA_TIDAK = ["ya", "tidak"]
+ADA_TIDAK = ["ada", "tidak ada"]
+PUNYA_TIDAK = ["punya", "tidak punya"]
 
 # (nama_kolom, lebar, pilihan_dropdown, deskripsi, contoh)
 KOLOM: list[tuple[str, int, list[str] | None, str, str]] = [
@@ -65,18 +66,18 @@ KOLOM: list[tuple[str, int, list[str] | None, str, str]] = [
     ("harga_menu_max", 13, None, "Harga menu termahal (angka)", "35000"),
     ("daftar_menu_kopi_lain", 34, None, "Item kopi lain + harga, pisah ';'", "V60 Gayo 30000;Cold Brew 28000"),
     ("kapasitas_kursi", 12, None, "Perkiraan jumlah kursi", "24"),
-    ("indoor", 9, YA_TIDAK, "Ada area indoor?", "ya"),
-    ("outdoor", 9, YA_TIDAK, "Ada area outdoor?", "ya"),
+    ("indoor", 9, ADA_TIDAK, "Ada area indoor?", "ada"),
+    ("outdoor", 9, ADA_TIDAK, "Ada area outdoor?", "ada"),
     ("parkir", 12, ["tidak", "motor", "motor_mobil", "luas"], "Kondisi parkir", "motor_mobil"),
-    ("wifi", 8, YA_TIDAK, "Ada WiFi?", "ya"),
-    ("colokan_listrik", 12, YA_TIDAK, "Ada colokan listrik?", "ya"),
-    ("mushola", 9, YA_TIDAK, "Ada mushola?", "tidak"),
-    ("toilet", 9, YA_TIDAK, "Ada toilet?", "ya"),
-    ("smoking_area", 12, YA_TIDAK, "Ada area merokok?", "tidak"),
-    ("ruang_meeting", 12, YA_TIDAK, "Ada ruang meeting?", "tidak"),
+    ("wifi", 8, PUNYA_TIDAK, "Punya Wi-Fi?", "punya"),
+    ("colokan_listrik", 12, PUNYA_TIDAK, "Punya colokan listrik?", "punya"),
+    ("mushola", 9, ADA_TIDAK, "Ada mushola?", "tidak ada"),
+    ("toilet", 9, ADA_TIDAK, "Ada toilet?", "ada"),
+    ("smoking_area", 12, ADA_TIDAK, "Ada area merokok?", "tidak ada"),
+    ("ruang_meeting", 12, ADA_TIDAK, "Ada ruang meeting?", "tidak ada"),
     ("jam_buka_aktual", 16, None, "Jam buka saat kunjungan", "10.00-23.00"),
     ("jumlah_staf", 10, None, "Perkiraan jumlah staf", "3"),
-    ("mesin_espresso", 13, ["ya", "tidak", "tidak_tahu"], "Ada mesin espresso?", "ya"),
+    ("mesin_espresso", 13, PUNYA_TIDAK, "Punya mesin espresso?", "punya"),
     ("metode_seduh", 18, None, "Manual brew yang ditawarkan", "V60;tubruk"),
     ("biji_kopi", 18, None, "Info biji kopi", "lokal Ijen"),
     ("menu_signature", 24, None, "Menu andalan/terlaris", "Es Kopi Susu Aren"),
@@ -174,7 +175,7 @@ def buat_sheet_petunjuk(ws) -> None:
     tulis("• speciality_tags dipisah ';' mengikuti daftar di sheet 'Daftar' (contoh: specialty_coffee;wifi_kerja;outdoor).")
     tulis("• daftar_menu_kopi_lain dipisah ';' (contoh: V60 Gayo 30000;Cold Brew 28000).")
     tulis("• segmen_pengunjung bebas, contoh: pelajar;pekerja remote;keluarga.")
-    tulis("• Kolom yang belum tahu kondisinya (mis. mesin_espresso) boleh diisi 'tidak_tahu' atau dikosongkan.")
+    tulis("• Kolom yang belum diketahui dibiarkan kosong; pilih 'ada/tidak ada' atau 'punya/tidak punya' dari dropdown jika sudah dicek.")
     tulis()
     tulis("Contoh isian (sebagian kolom)", SUB_FONT)
 
@@ -190,8 +191,8 @@ def buat_sheet_petunjuk(ws) -> None:
     contoh_isi = [
         "SRV-001", "2026-12-20", "Kopi Contoh", "Jl. Basuki Rahmat, Kepatihan",
         "coffee_shop", "coffee_shop_dine_in", 15000, 18000, 22000, 10000, 35000,
-        "V60 Gayo 30000;Cold Brew 28000", 24, "ya", "ya", "motor_mobil", "ya", "ya",
-        "10.00-23.00", "ya", "V60;tubruk", "lokal Ijen", "Es Kopi Susu Aren", 12,
+        "V60 Gayo 30000;Cold Brew 28000", 24, "ada", "ada", "motor_mobil", "punya", "punya",
+        "10.00-23.00", "punya", "V60;tubruk", "lokal Ijen", "Es Kopi Susu Aren", 12,
         "pekerja remote;pelajar", "sedang", 4, "specialty_coffee;wifi_kerja;outdoor",
         "barista ramah, ada kelas seduh",
     ]
