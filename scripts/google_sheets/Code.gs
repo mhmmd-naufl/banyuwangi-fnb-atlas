@@ -56,6 +56,7 @@ function onEdit(e) {
     .map((value) => String(value).trim());
   const surveyIdColumn = headers.indexOf("survei_id") + 1;
   const poiIdColumn = headers.indexOf("poi_id") + 1;
+  const visitDateColumn = headers.indexOf("tanggal_kunjungan") + 1;
   if (!surveyIdColumn || !poiIdColumn) return;
 
   const startRow = Math.max(2, e.range.getRow());
@@ -83,6 +84,12 @@ function onEdit(e) {
       sheet
         .getRange(targetRow, surveyIdColumn)
         .setValue("SRV-" + Utilities.getUuid().toUpperCase());
+    }
+    if (hasVisitInput && visitDateColumn && !row[visitDateColumn - 1]) {
+      sheet
+        .getRange(targetRow, visitDateColumn)
+        .setValue(new Date())
+        .setNumberFormat("yyyy-mm-dd");
     }
     updateCandidateProgress_(poiId);
   });
