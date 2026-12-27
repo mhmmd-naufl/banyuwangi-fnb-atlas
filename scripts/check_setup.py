@@ -59,7 +59,7 @@ def main() -> int:
 
     opsional = {
         modul: bool(importlib.util.find_spec(modul))
-        for modul in ("pandas", "folium", "pytest")
+        for modul in ("playwright", "pandas", "folium", "pytest")
     }
     print(
         "Paket opsional  : "

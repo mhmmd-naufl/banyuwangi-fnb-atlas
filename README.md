@@ -3,8 +3,9 @@
 Dataset & analisis usaha FnB di **Banyuwangi Kota** — semua kategori, fokus kopi —
 untuk membantu calon pemilik usaha memilih **lokasi** dan **niche / speciality**.
 
-> Status: **Fase 0 selesai (scaffold) + rencana 1 bulan sudah dimatangkan.**
-> Collector OSM sudah pernah jalan (80 POI). Belum ada collector Google/scraping.
+> Status: **Fase 0 selesai + rencana 1 bulan sudah dimatangkan + mesin scraping
+> Google Maps (Playwright) sudah jalan** (uji 2 query → 220 POI unik, data internal
+> di `data/raw/`). Collector OSM juga sudah jalan (80 POI).
 
 ## Ringkasan
 
@@ -45,10 +46,17 @@ python scripts/collect_osm.py
 
 # 4. Jalankan tes
 python -m unittest discover -s tests -v
+
+# 5. Scraping Google Maps (data INTERNAL, butuh playwright + Chrome/Edge terpasang)
+python scripts/collect_gmaps.py --dry-run                      # lihat URL pencarian
+python scripts/collect_gmaps.py --queries "coffee shop" --limit 20   # uji cepat
+python scripts/collect_gmaps.py --headful                      # browser kelihatan (kalau kena captcha)
+python scripts/collect_gmaps.py                                # semua query di config/queries.toml
 ```
 
-Paket analisis & scraping (`pandas`, `folium`, `playwright`, `pytest`) baru dibutuhkan
-mulai tahap eksekusi: `pip install -r requirements.txt`.
+Paket yang dibutuhkan mulai eksekusi: `pip install -r requirements.txt`
+(`playwright` sudah terpasang di mesin ini; Chrome/Edge bawaan dipakai otomatis,
+jadi tidak perlu unduh browser).
 
 ## Struktur repo
 
@@ -56,7 +64,8 @@ mulai tahap eksekusi: `pip install -r requirements.txt`.
 DataFnB/
 ├─ config/
 │  ├─ area.toml            # ruang lingkup wilayah (kecamatan, kelurahan fokus, bbox)
-│  └─ kategori.toml        # kategori kanonik FnB (termasuk angkringan) + sinyal klasifikasi
+│  ├─ kategori.toml        # kategori kanonik FnB (termasuk angkringan) + sinyal klasifikasi
+│  └─ queries.toml         # kata kunci pencarian Google Maps
 ├─ docs/
 │  ├─ 01-rencana-riset.md        # pengguna, pertanyaan riset, metrik, output, non-goals
 │  ├─ 02-rencana-1-bulan.md      # rencana kerja 4 minggu (hari per hari)
@@ -68,10 +77,13 @@ DataFnB/
 │  ├─ normalize.py         # normalisasi nama, ID POI/ulasan
 │  ├─ classify.py          # klasifikasi POI -> kategori kanonik
 │  ├─ metrics.py           # metrik (median, review velocity, segmen harga)
-│  └─ collect/osm.py       # collector OpenStreetMap / Overpass
+│  └─ collect/
+│     ├─ osm.py            # collector OpenStreetMap / Overpass (publik)
+│     └─ gmaps.py          # scraper Google Maps via Playwright (internal)
 ├─ scripts/
 │  ├─ check_setup.py       # smoke test lingkungan
-│  └─ collect_osm.py       # CLI collector OSM
+│  ├─ collect_osm.py       # CLI collector OSM
+│  └─ collect_gmaps.py     # CLI scraper Google Maps (Playwright)
 ├─ tests/                  # unit test (stdlib unittest)
 ├─ data/
 │  ├─ raw/                 # respons mentah (tidak di-commit)

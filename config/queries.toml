@@ -1,0 +1,34 @@
+# Kata kunci pencarian Google Maps untuk menyapu usaha FnB di Banyuwangi Kota.
+# Dijalankan per kata kunci; hasil digabung & di-dedupe oleh collector.
+#
+# Catatan: tanpa login, Google Maps membatasi tampilan (±60 hasil per query).
+# Karena itu pakai beberapa kata kunci; kalau perlu, tambah varian lokasi
+# (mis. "coffee shop Giri", "coffee shop Kepatihan") di daftar bawah.
+
+[meta]
+versi = "0.1"
+
+[queries]
+kopi = [
+  "coffee shop",
+  "kedai kopi",
+  "cafe",
+  "kafe",
+]
+
+makan = [
+  "angkringan",
+  "wedangan",
+  "restoran",
+  "rumah makan",
+  "warung makan",
+  "fast food",
+]
+
+lain = [
+  "bakery",
+  "toko roti",
+  "minuman",
+  "boba",
+  "food court",
+]

@@ -44,6 +44,15 @@ def kategori_fokus() -> list[str]:
     return list(load_kategori()["meta"]["fokus"])
 
 
+def load_queries() -> list[str]:
+    """Daftar kata kunci Google Maps dari config/queries.toml."""
+    data = _load_toml(str(CONFIG_DIR / "queries.toml"))
+    hasil: list[str] = []
+    for items in data.get("queries", {}).values():
+        hasil.extend(items)
+    return hasil
+
+
 def pastikan_dir() -> None:
     """Buat folder data/output kalau belum ada."""
     for folder in (RAW_DIR, STAGING_DIR, PROCESSED_DIR, REFERENCE_DIR, OUTPUT_DIR):
