@@ -1,0 +1,5 @@
+# Fase 1 (collector, klasifikasi, tes) TIDAK butuh paket eksternal - cukup stdlib Python 3.11+.
+# Paket di bawah baru dibutuhkan mulai tahap analisis & visualisasi:
+pandas>=2.2
+folium>=0.17
+pytest>=8.0

@@ -1,0 +1,57 @@
+# Ruang lingkup geografis proyek - Fase 1: Banyuwangi Kota
+# Acuan: BWP (Bagian Wilayah Perkotaan) Banyuwangi pada RPJMD Kab. Banyuwangi 2021-2026.
+# Batas definitif mengikuti poligon RDTR/BWP; daftar di bawah adalah titik awal.
+# Verifikasi terakhir: 2026-12-27
+
+[scope]
+nama = "Banyuwangi Kota"
+versi = "0.1"
+fase = 1
+catatan = "Pusat kota (Kec. Banyuwangi) + penyangga urban (Giri, Glagah, Kalipuro selatan, Kabat utara)."
+
+[bbox]
+# Kotak pembatas awal untuk query Overpass (longgar; saring ulang dengan poligon wilayah).
+# Urutan: south, west, north, east (derajat desimal, WGS84).
+south = -8.30
+west = 114.28
+north = -8.12
+east = 114.42
+
+[[kecamatan]]
+kode_kemendagri = "35.10.16"
+nama = "Banyuwangi"
+tier = "inti"
+fokus = [
+  "Kampung Mandar", "Kampung Melayu", "Karangrejo", "Kebalenan", "Kepatihan",
+  "Kertosari", "Lateng", "Pakis", "Panderejo", "Penganjuran", "Pengantigan",
+  "Singonegaran", "Singotrunan", "Sobo", "Sumber Rejo", "Taman Baru",
+  "Temenggungan", "Tukang Kayu",
+]
+
+[[kecamatan]]
+kode_kemendagri = "35.10.17"
+nama = "Giri"
+tier = "penyangga"
+fokus = ["Boyolangu", "Giri", "Mojopanggung", "Penataban"]
+catatan = "Kelurahan urban di sisi timur; Desa Grogol & Jambesari di luar fokus fase 1."
+
+[[kecamatan]]
+kode_kemendagri = "35.10.15"
+nama = "Glagah"
+tier = "penyangga"
+fokus = ["Bakungan", "Banjarsari", "Glagah"]
+catatan = "Sisi timur yang menyambung ke kota; finalkan dengan poligon BWP."
+
+[[kecamatan]]
+kode_kemendagri = "35.10.21"
+nama = "Kalipuro"
+tier = "penyangga"
+fokus = []
+catatan = "Sisi selatan dekat kota & Pelabuhan Ketapang; finalkan dengan poligon BWP."
+
+[[kecamatan]]
+kode_kemendagri = "35.10.14"
+nama = "Kabat"
+tier = "penyangga"
+fokus = []
+catatan = "Hanya bagian utara yang berbatasan dengan kota; finalkan dengan poligon BWP."

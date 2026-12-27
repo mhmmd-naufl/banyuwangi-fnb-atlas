@@ -1,0 +1,93 @@
+# Kategori kanonik FnB + sinyal klasifikasi.
+#
+# Format sinyal:
+#   nama:<kata>       -> cocok bila nama POI mengandung kata tsb (case-insensitive)
+#   osm:<key>=<val>   -> tag OpenStreetMap
+#   google:<type>     -> tipe Google Places (primary type / types)
+#
+# Aturan: skor = 2 * jumlah sinyal nama yang cocok + 1 * jumlah sinyal lain yang cocok.
+# Kategori dengan skor tertinggi menang; seri -> kategori yang lebih dulu ditulis.
+# POI tanpa sinyal yang cocok -> "other_fnb".
+# Versi: 0.1
+
+[meta]
+versi = "0.1"
+fokus = ["coffee_shop", "cafe"]
+
+[kategori.coffee_shop]
+label = "Coffee shop"
+deskripsi = "Kedai kopi / rumah kopi / roastery; minuman berbasis espresso & seduh."
+sinyal = [
+  "nama:kopi", "nama:coffee", "nama:koffie", "nama:espresso", "nama:brew", "nama:roastery", "nama:seduh",
+  "osm:shop=coffee", "osm:cuisine=coffee_shop", "osm:cuisine=coffee", "osm:craft=coffee_roaster",
+  "google:coffee_shop",
+]
+
+[kategori.cafe]
+label = "Cafe / resto santai"
+deskripsi = "Kafe umum, tempat nongkrong dengan menu campuran."
+sinyal = [
+  "nama:cafe", "nama:kafe",
+  "osm:amenity=cafe", "google:cafe",
+]
+
+[kategori.restaurant]
+label = "Restoran"
+deskripsi = "Restoran dengan layanan makan di tempat."
+sinyal = [
+  "nama:resto", "nama:restoran", "nama:restaurant",
+  "osm:amenity=restaurant", "google:restaurant",
+]
+
+[kategori.fast_food]
+label = "Cepat saji / takeaway"
+deskripsi = "Gerai cepat saji, geprek, mie, bakso, dan sejenisnya."
+sinyal = [
+  "nama:geprek", "nama:ayam", "nama:mie", "nama:bakso", "nama:sate", "nama:seblak", "nama:dimsum",
+  "osm:amenity=fast_food", "google:fast_food_restaurant", "google:meal_takeaway", "google:meal_delivery",
+]
+
+[kategori.warung]
+label = "Warung / warkop / angkringan"
+deskripsi = "Warung makan, warkop, angkringan, wedangan."
+sinyal = [
+  "nama:warung", "nama:warkop", "nama:angkringan", "nama:wedangan", "nama:depot",
+]
+
+[kategori.bakery]
+label = "Bakery / roti & kue"
+sinyal = [
+  "nama:bakery", "nama:roti", "nama:bolu", "nama:kue",
+  "osm:shop=bakery", "osm:shop=pastry", "osm:shop=confectionery",
+  "google:bakery", "google:donut_shop", "google:bagel_shop",
+]
+
+[kategori.dessert]
+label = "Dessert / es krim"
+sinyal = [
+  "nama:dessert", "nama:es krim", "nama:ice cream", "nama:gelato",
+  "osm:amenity=ice_cream", "osm:shop=ice_cream",
+  "google:ice_cream_shop", "google:dessert_shop", "google:dessert_restaurant",
+]
+
+[kategori.beverages]
+label = "Minuman / boba / jus"
+sinyal = [
+  "nama:boba", "nama:bubble", "nama:tea", "nama:teh", "nama:jus", "nama:juice", "nama:minuman", "nama:matcha",
+  "osm:shop=beverages", "osm:shop=tea",
+  "google:juice_shop", "google:tea_house",
+]
+
+[kategori.food_court]
+label = "Food court / pusat jajanan"
+sinyal = [
+  "nama:food court", "nama:foodcourt", "nama:pujasera",
+  "osm:amenity=food_court", "google:food_court",
+]
+
+[kategori.bar]
+label = "Bar / pub"
+sinyal = [
+  "osm:amenity=bar", "osm:amenity=pub", "osm:amenity=biergarten",
+  "google:bar", "google:pub",
+]
