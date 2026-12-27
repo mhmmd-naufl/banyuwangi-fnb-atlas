@@ -97,7 +97,7 @@ Catatan cleaning:
 
 ## C. Template survei lapangan
 
-File: `data/reference/survei_template.csv` (+ penjelasan di `data/reference/README.md`).
+File: `data/reference/survei_template.xlsx` (sheet `Survei`; petunjuk & daftar pilihan tag ada di sheet `Petunjuk` dan `Daftar`; penjelasan singkat di `data/reference/README.md`).
 Satu baris = satu kunjungan ke satu tempat. Isi yang belum tahu dengan kosong, jangan 0.
 
 | Kolom | Isi | Contoh |

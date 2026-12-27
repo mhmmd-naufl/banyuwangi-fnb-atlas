@@ -10,7 +10,7 @@ tier kedalaman data, dan pemisahan lapis **internal vs publik**.
 | `data/raw/` | `{sumber}_{objek}_{YYYYMMDD}.jsonl` | respons mentah, tidak diubah (mis. `osm_poi_20261227.jsonl`) |
 | `data/staging/` | `{objek}_{YYYYMMDD}.csv` | hasil normalisasi awal, sebelum dedupe |
 | `data/processed/` | `{tabel}_{YYYYMMDD}.csv` (parquet menyusul) | tabel siap analisis (internal) |
-| `data/reference/` | nama bebas | data referensi kecil: `survei_template.csv`, `survei_diisi.csv`, `golden_set.csv` |
+| `data/reference/` | nama bebas | data referensi kecil: `survei_template.xlsx`, `survei_diisi.xlsx`, `golden_set.csv` |
 | `output/` | `peta_poi.html`, `kartu_kawasan_{YYYYMMDD}.csv`, `ringkasan_kawasan.md` | hasil untuk dibaca orang |
 | `public/` (rilis) | `poi.csv`, `poi_tag.csv`, `menu_item.csv`, `kartu_kawasan.csv`, `README.md` | **hanya lapis publik** |
 
@@ -103,7 +103,7 @@ baris dengan `sumber` osm/nama/menu/survei = publik.
 ### 6. `survei` — observasi lapangan (lapis publik)
 
 Detail lengkap & template: `docs/05-taksonomi-speciality.md` dan
-`data/reference/survei_template.csv`. Kolom inti: `survei_id`, `tanggal_kunjungan`,
+`data/reference/survei_template.xlsx` (sheet `Survei`). Kolom inti: `survei_id`, `tanggal_kunjungan`,
 `nama_tempat`, `area_atau_alamat`, `harga_americano`, `harga_kopi_susu`, `harga_latte`,
 `harga_menu_min`, `harga_menu_max`, `daftar_menu_kopi_lain`, `kapasitas_kursi`,
 atribut fisik (`indoor`, `outdoor`, `parkir`, `wifi`, `colokan_listrik`, `mushola`,

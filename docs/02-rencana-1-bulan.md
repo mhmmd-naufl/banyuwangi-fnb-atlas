@@ -12,7 +12,7 @@ Legenda: ☐ = belum, ✅ = selesai.
 
 | Hari | Aktivitas | Output |
 |---|---|---|
-| ☐ 1 | Review config: `kategori.toml` (angkringan dkk.), taksonomi speciality (`docs/05`), template survei (`data/reference/survei_template.csv`), anchor harga kopi | Config + template siap |
+| ☐ 1 | Review config: `kategori.toml` (angkringan dkk.), taksonomi speciality (`docs/05`), template survei (`data/reference/survei_template.xlsx`), anchor harga kopi | Config + template siap |
 | ☐ 2 | Jalankan `collect_osm.py` penuh untuk 5 kecamatan; klasifikasi kanonik; cek jumlah per kategori | `osm_poi_YYYYMMDD.jsonl`, tabel hitungan |
 | ☐ 3 | Normalisasi, dedupe, `poi` v0 (tier T0); tentukan `kecamatan` dari koordinat/bbox (poligon kelurahan menyusul) | `data/processed/poi_YYYYMMDD.csv` |
 | ☐ 4 | **Belajar scraping #1:** HTTP/HTML dasar + Playwright: buka Google Maps, cari "coffee shop" di Banyuwangi, scroll hasil, ambil field yang terlihat; catat struktur halaman | Catatan + 10–20 sample record |
@@ -34,7 +34,7 @@ Legenda: ☐ = belum, ✅ = selesai.
 | ☐ 11–12 | Kumpulkan menu kopi yang dipublikasikan: link menu di Google Maps, bio IG, website, foto papan menu. **Catat semua item kopi** (bukan cuma 3 anchor) ke `menu_item` | `menu_item_YYYYMMDD.csv` (raw) |
 | ☐ 13 | Cleaning menu: normalisasi nama item, buang nama brand, kelompokkan, dedupe varian; turunkan harga acuan `americano`, `kopi_susu` (termasuk signature bernama kafe), `latte` | `menu_item` bersih, `poi_harga` |
 | ☐ 14 | Speciality tags: dari nama, kategori, menu, bio → `poi_tag` (wajib sumber + bukti); tier T2 | `poi_tag_YYYYMMDD.csv` |
-| ☐ 15 | Input **data survei** yang sudah dikunjungi (pakai template) + tambahan 1 kawasan deep-dive kalau sempat; verifikasi harga & tag; tier T3 | `data/reference/survei_diisi.csv` |
+| ☐ 15 | Input **data survei** yang sudah dikunjungi (pakai template) + tambahan 1 kawasan deep-dive kalau sempat; verifikasi harga & tag; tier T3 | `data/reference/survei_diisi.xlsx` |
 
 ## Minggu 4 — Analisis, peta, publikasi
 

@@ -20,6 +20,10 @@ data/processed/*
 output/*
 !output/.gitkeep
 
+# File kunci sementara Excel/LibreOffice (mis. ~$survei_template.xlsx)
+~$*
+*.tmp
+
 # OS / editor
 .DS_Store
 Thumbs.db
