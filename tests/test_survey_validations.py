@@ -8,11 +8,21 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 try:
     from openpyxl import Workbook
-    from update_gmaps_workbook import _add_input_validations, _add_suggested_dropdowns
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from update_gmaps_workbook import (
+        _add_input_validations,
+        _add_suggested_dropdowns,
+        _assign_candidate_poi_ids,
+        _ensure_survey_poi_id_column,
+        _format_weekly_hours,
+    )
 except ImportError:  # pragma: no cover - optional dependency
     Workbook = None
     _add_input_validations = None
     _add_suggested_dropdowns = None
+    _assign_candidate_poi_ids = None
+    _ensure_survey_poi_id_column = None
+    _format_weekly_hours = None
 
 
 @unittest.skipUnless(importlib.util.find_spec("openpyxl"), "butuh openpyxl")
@@ -90,6 +100,48 @@ class TestSurveyInputValidations(unittest.TestCase):
         _add_suggested_dropdowns(wb, ws, headers)
         self.assertEqual(len(ws.data_validations.dataValidation), 4)
         self.assertEqual(daftar.max_row, before_rows)
+
+    def test_jam_maps_mudah_dibaca(self):
+        schedule = _format_weekly_hours(
+            {"monday": "06.30 hingga 22.00", "friday": "14.00 hingga 23.00"}
+        )
+        self.assertEqual(schedule, "Senin 06.30-22.00 | Jumat 14.00-23.00")
+        self.assertIsNone(_format_weekly_hours({}))
+        self.assertIsNone(_format_weekly_hours(None))
+
+    def test_poi_id_dibuat_stabil_dan_id_lama_dipertahankan(self):
+        ws = Workbook().active
+        ws.append(["ID internal", "Nama kandidat", "Latitude", "Longitude"])
+        ws.append(["src-1", "Kopi Contoh", -8.2192, 114.3692])
+        headers = {cell.value: cell.column for cell in ws[1]}
+
+        poi_col, created = _assign_candidate_poi_ids(ws, headers)
+        first_id = ws.cell(2, poi_col).value
+        self.assertEqual(created, 1)
+        self.assertTrue(first_id.startswith("bwi-"))
+
+        ws.cell(2, headers["Nama kandidat"], "Nama yang dikoreksi")
+        _, created_again = _assign_candidate_poi_ids(ws, headers)
+        self.assertEqual(created_again, 0)
+        self.assertEqual(ws.cell(2, poi_col).value, first_id)
+
+    def test_kolom_poi_id_survei_dan_validasi_digeser(self):
+        ws = Workbook().active
+        ws.append(["survei_id", "tanggal_kunjungan", "nama_tempat"])
+        ws.append(["SRV-001", "2026-12-20", "Kopi Contoh"])
+        validation = DataValidation(type="date")
+        ws.add_data_validation(validation)
+        validation.add("B2:B10")
+
+        inserted = _ensure_survey_poi_id_column(ws)
+
+        self.assertTrue(inserted)
+        self.assertEqual([ws.cell(1, col).value for col in range(1, 5)],
+                         ["survei_id", "poi_id", "tanggal_kunjungan", "nama_tempat"])
+        self.assertEqual(ws.cell(2, 3).value, "2026-12-20")
+        self.assertEqual(str(validation.sqref), "C2:C10")
+        self.assertEqual(ws.freeze_panes, "D2")
+        self.assertFalse(_ensure_survey_poi_id_column(ws))
 
 
 if __name__ == "__main__":

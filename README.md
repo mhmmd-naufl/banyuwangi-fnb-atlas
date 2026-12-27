@@ -3,9 +3,9 @@
 Dataset & analisis usaha FnB di **Banyuwangi Kota** — semua kategori, fokus kopi —
 untuk membantu calon pemilik usaha memilih **lokasi** dan **niche / speciality**.
 
-> Status: **Fase 0 selesai + rencana 1 bulan sudah dimatangkan + mesin scraping
-> Google Maps (Playwright) sudah jalan** (uji 2 query → 220 POI unik, data internal
-> di `data/raw/`). Collector OSM juga sudah jalan (80 POI).
+> Status: Collector OpenStreetMap dan pengayaan profil Google Maps tersedia. Snapshot
+> Google Maps dan workbook survei terisi tetap lokal/internal, tidak disimpan di repo ini.
+> Dashboard belum dibuat.
 
 ## Ringkasan
 
@@ -32,7 +32,7 @@ untuk membantu calon pemilik usaha memilih **lokasi** dan **niche / speciality**
 
 ## Mulai cepat
 
-Butuh **Python 3.11+** (sudah ada di mesin ini). Fase 1 tidak butuh paket tambahan.
+Butuh **Python 3.11+**. Fitur workbook dan collector Google Maps memerlukan paket dari `requirements.txt`.
 
 ```powershell
 # 1. Cek lingkungan & konfigurasi
@@ -50,18 +50,30 @@ python -m unittest discover -s tests -v
 # 5. Scraping Google Maps (data INTERNAL, butuh playwright + Chrome/Edge terpasang)
 python scripts/collect_gmaps.py --dry-run                      # lihat URL pencarian
 python scripts/collect_gmaps.py --queries "coffee shop" --limit 20   # uji cepat
-python scripts/collect_gmaps.py --headful                      # browser kelihatan (kalau kena captcha)
+python scripts/collect_gmaps.py --headful                      # browser terlihat; hentikan jika ada CAPTCHA/pemblokiran
 python scripts/collect_gmaps.py                                # semua query di config/queries.toml
 
 # 6. Detail bisnis dari kandidat spreadsheet (internal; resumable, jeda >=2 detik)
 python scripts/collect_gmaps_details.py --limit 5             # uji kecil
 python scripts/collect_gmaps_details.py                       # lanjutkan semua detail yang belum diambil
 python scripts/update_gmaps_workbook.py                       # buat survei_diisi_detail.xlsx tanpa menimpa file sumber
+
+# 7. Impor hasil Google Sheets (ekspor .xlsx) ke salinan workbook lokal
+python scripts/import_survei_google_sheets.py --export "C:/Users/HP/Downloads/survei_hp.xlsx"
 ```
 
-Paket yang dibutuhkan mulai eksekusi: `pip install -r requirements.txt`
-(`playwright` sudah terpasang di mesin ini; Chrome/Edge bawaan dipakai otomatis,
-jadi tidak perlu unduh browser).
+Untuk memasang paket fitur workbook dan collector: `pip install -r requirements.txt`.
+Playwright membutuhkan browser yang didukung; ikuti petunjuk instalasi resmi bila diperlukan.
+
+## Survei dari HP
+
+Panduan setup Google Sheets dan Apps Script ada di
+[`docs/vibecoding/07-google-sheets-workflow.md`](docs/vibecoding/07-google-sheets-workflow.md).
+Apps Script membuat `survei_id` dan mencatat progres di Google Sheets. Untuk membawa
+hasil survei ke lokal, unduh Sheets sebagai `.xlsx`, lalu jalankan importer di atas.
+Importer membuat workbook hasil baru, mencocokkan berdasarkan `poi_id` dan `survei_id`,
+dan tidak mengimpor kolom `gmaps_*`. Jangan unggah snapshot Google Maps ke Sheets tanpa
+keputusan eksplisit; workbook terisi dan data mentah tidak masuk repo ini.
 
 ## Struktur repo
 
@@ -76,7 +88,8 @@ DataFnB/
 │  ├─ 02-rencana-1-bulan.md      # rencana kerja 4 minggu (hari per hari)
 │  ├─ 03-sumber-data.md          # sumber data, kebijakan 3 lapis, jalur belajar scraping
 │  ├─ 04-skema-data.md           # skema tabel & kamus data
-│  └─ 05-taksonomi-speciality.md # vocab speciality, anchor harga kopi, template survei
+│  ├─ 05-taksonomi-speciality.md # vocab speciality, anchor harga kopi, template survei
+│  └─ vibecoding/              # brief, arsitektur, kontrak data, UI, dan alur Google Sheets
 ├─ src/datafnb/
 │  ├─ config.py            # loader config & path
 │  ├─ normalize.py         # normalisasi nama, ID POI/ulasan
@@ -91,7 +104,9 @@ DataFnB/
 │  ├─ collect_osm.py       # CLI collector OSM
 │  ├─ collect_gmaps.py     # CLI scraper Google Maps (Playwright)
 │  ├─ collect_gmaps_details.py # ambil detail halaman usaha secara resumable
-│  └─ update_gmaps_workbook.py # gabungkan data internal ke workbook lokal
+│  ├─ update_gmaps_workbook.py # gabungkan data internal ke workbook lokal
+│  ├─ import_survei_google_sheets.py # impor hasil Sheets tanpa menyentuh kolom gmaps_*
+│  └─ google_sheets/Code.gs  # Apps Script untuk ID kunjungan dan progres
 ├─ tests/                  # unit test (stdlib unittest)
 ├─ data/
 │  ├─ raw/                 # respons mentah (tidak di-commit)
@@ -117,3 +132,7 @@ DataFnB/
 - [`docs/03-sumber-data.md`](docs/03-sumber-data.md) — sumber data, 3 lapis, belajar scraping
 - [`docs/04-skema-data.md`](docs/04-skema-data.md) — tabel & kolom
 - [`docs/05-taksonomi-speciality.md`](docs/05-taksonomi-speciality.md) — tag speciality, harga acuan kopi, survei
+- [`AGENTS.md`](AGENTS.md) — instruksi untuk coding agent
+- [`DESIGN.md`](DESIGN.md) — arahan visual/accessibility UI
+- [`docs/vibecoding/README.md`](docs/vibecoding/README.md) — paket brief, arsitektur, kontrak data, UI, roadmap, dan prompt vibe coding
+- [`docs/vibecoding/07-google-sheets-workflow.md`](docs/vibecoding/07-google-sheets-workflow.md) — input survei lewat HP dan impor kembali ke lokal

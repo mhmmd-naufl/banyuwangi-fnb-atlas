@@ -9,16 +9,21 @@ from __future__ import annotations
 import glob
 import json
 import sys
+from copy import copy
 from pathlib import Path
 from typing import Any
 
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.workbook.defined_name import DefinedName
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from datafnb.normalize import make_poi_id  # noqa: E402
+
 DEFAULT_WORKBOOK = ROOT / "data" / "reference" / "survei_diisi.xlsx"
 DEFAULT_OUTPUT = ROOT / "data" / "reference" / "survei_diisi_detail.xlsx"
 DEFAULT_DETAILS = ROOT / "data" / "raw" / "gmaps_details_full.jsonl"
@@ -43,6 +48,7 @@ SURVEY_GMAPS_COLUMNS = [
     ("gmaps_detail_collected_at", 26),
     ("gmaps_url", 70),
     ("gmaps_queries_json", 46),
+    ("gmaps_jadwal_buka_tutup", 58),
 ]
 DETAIL_COLUMNS = [
     ("Rating Maps", 14),
@@ -121,6 +127,104 @@ def _normalize_map_status(value: str | None) -> str | None:
     if low.startswith("buka"):
         return "buka"
     return "lainnya"
+
+
+def _format_weekly_hours(value: Any) -> str | None:
+    """Jadikan JSON jam Maps string mingguan yang mudah dibaca di spreadsheet."""
+    if not isinstance(value, dict):
+        return None
+    days = [
+        ("monday", "Senin"),
+        ("tuesday", "Selasa"),
+        ("wednesday", "Rabu"),
+        ("thursday", "Kamis"),
+        ("friday", "Jumat"),
+        ("saturday", "Sabtu"),
+        ("sunday", "Minggu"),
+    ]
+    schedule = []
+    for key, label in days:
+        hours = value.get(key)
+        if hours:
+            hours = str(hours).replace(" hingga ", "-").replace(" sampai ", "-")
+            schedule.append(f"{label} {hours}")
+    return " | ".join(schedule) or None
+
+
+def _assign_candidate_poi_ids(ws, headers: dict[str, int]) -> tuple[int, int]:
+    """Buat ID tempat lokal yang stabil; pertahankan ID yang sudah pernah dibuat."""
+    required = ("Nama kandidat", "Latitude", "Longitude")
+    missing = [field for field in required if field not in headers]
+    if missing:
+        raise ValueError(f"Kolom untuk membuat poi_id tidak ditemukan: {', '.join(missing)}")
+
+    if "poi_id" not in headers:
+        column = ws.max_column + 1
+        cell = ws.cell(1, column, "poi_id")
+        template = ws.cell(1, headers["Nama kandidat"])
+        cell._style = copy(template._style)
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.column_dimensions[get_column_letter(column)].width = 16
+        headers["poi_id"] = column
+
+    used: dict[str, str] = {}
+    created = 0
+    for row in range(2, ws.max_row + 1):
+        name = ws.cell(row, headers["Nama kandidat"]).value
+        lat = ws.cell(row, headers["Latitude"]).value
+        lon = ws.cell(row, headers["Longitude"]).value
+        source_id = ws.cell(row, headers["ID internal"]).value if "ID internal" in headers else str(row)
+        id_cell = ws.cell(row, headers["poi_id"])
+        place_id = id_cell.value
+        if not place_id and name and lat is not None and lon is not None:
+            place_id = make_poi_id(str(name), float(lat), float(lon))
+            id_cell.value = place_id
+            created += 1
+        if place_id:
+            previous = used.get(str(place_id))
+            if previous is not None and previous != str(source_id):
+                raise ValueError(f"Tabrakan poi_id {place_id!r} untuk dua source_id berbeda")
+            used[str(place_id)] = str(source_id)
+    return headers["poi_id"], created
+
+
+def _ensure_survey_poi_id_column(ws) -> bool:
+    """Sisipkan poi_id sesudah survei_id dan geser validasi/kolom tanpa kehilangan data."""
+    headers = {str(cell.value): cell.column for cell in ws[1] if cell.value}
+    if "poi_id" in headers:
+        return False
+
+    insert_at = 2
+    old_widths = {
+        column_index_from_string(key): dimension.width
+        for key, dimension in ws.column_dimensions.items()
+        if key and dimension.width is not None
+    }
+    ws.insert_cols(insert_at, 1)
+
+    for dv in ws.data_validations.dataValidation:
+        shifted = []
+        for cell_range in dv.sqref.ranges:
+            min_col = cell_range.min_col + (1 if cell_range.min_col >= insert_at else 0)
+            max_col = cell_range.max_col + (1 if cell_range.max_col >= insert_at else 0)
+            shifted.append(
+                f"{get_column_letter(min_col)}{cell_range.min_row}:"
+                f"{get_column_letter(max_col)}{cell_range.max_row}"
+            )
+        dv.sqref = " ".join(shifted)
+
+    for key in list(ws.column_dimensions):
+        del ws.column_dimensions[key]
+    for old_col, width in old_widths.items():
+        new_col = old_col + (1 if old_col >= insert_at else 0)
+        ws.column_dimensions[get_column_letter(new_col)].width = width
+    ws.column_dimensions["B"].width = 16
+
+    header = ws.cell(1, insert_at, "poi_id")
+    header._style = copy(ws.cell(1, 1)._style)
+    header.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    ws.freeze_panes = "D2"
+    return True
 
 
 def _add_input_validations(ws, header_columns: dict[str, int]) -> int:
@@ -364,6 +468,7 @@ def update_workbook(
     headers = {str(cell.value): cell.column for cell in ws[1] if cell.value}
     if "ID internal" not in headers:
         raise ValueError("Kolom ID internal tidak ditemukan")
+    candidate_poi_id_col, candidate_poi_ids_created = _assign_candidate_poi_ids(ws, headers)
 
     for title, _width in DETAIL_COLUMNS:
         if title not in headers:
@@ -377,6 +482,7 @@ def update_workbook(
     cards = _merge_cards()
     details = _read_details(details_path)
     coverage = {title: 0 for title, _ in DETAIL_COLUMNS}
+    coverage["poi_id kandidat dibuat"] = candidate_poi_ids_created
 
     for row in range(2, ws.max_row + 1):
         sid = ws.cell(row, headers["ID internal"]).value
@@ -425,6 +531,7 @@ def update_workbook(
     survey_category_filled = 0
     if "Survei" in wb.sheetnames:
         survey_ws = wb["Survei"]
+        _ensure_survey_poi_id_column(survey_ws)
         survey_headers = {str(cell.value): cell.column for cell in survey_ws[1] if cell.value}
         for title, width in SURVEY_GMAPS_COLUMNS:
             if title not in survey_headers:
@@ -446,6 +553,7 @@ def update_workbook(
                     by_name.setdefault(str(candidate_name).strip().casefold(), []).append(candidate_row)
 
             survey_gmaps_coverage = {title: 0 for title, _ in SURVEY_GMAPS_COLUMNS}
+            survey_poi_ids_filled = 0
             survey_maps_rows_filled = 0
             for survey_row in range(2, survey_ws.max_row + 1):
                 survey_name = survey_ws.cell(survey_row, survey_headers["nama_tempat"]).value
@@ -499,6 +607,7 @@ def update_workbook(
                         if not str(link.get("label", "")).lower().startswith(("situs web:", "website:"))
                     ]
                 survey_map_values = {
+                    "poi_id": ws.cell(candidate_row, candidate_poi_id_col).value,
                     "gmaps_source_id": sid,
                     "gmaps_kategori_sumber": card.get("kategori_sumber"),
                     "gmaps_rating": card.get("rating"),
@@ -518,23 +627,30 @@ def update_workbook(
                     "gmaps_detail_collected_at": detail_record.get("detail_collected_at"),
                     "gmaps_url": ws.cell(candidate_row, source_url_col).value if source_url_col else card.get("url"),
                     "gmaps_queries_json": _json_cell(card.get("queries")),
+                    "gmaps_jadwal_buka_tutup": _format_weekly_hours(detail.get("opening_hours")),
                 }
                 for title, value in survey_map_values.items():
                     cell = survey_ws.cell(survey_row, survey_headers[title], value)
                     if title in ("gmaps_url", "gmaps_website") and isinstance(value, str) and value.startswith("http"):
                         cell.hyperlink = value
                         cell.style = "Hyperlink"
+                    if title == "gmaps_jadwal_buka_tutup":
+                        cell.alignment = Alignment(vertical="top", wrap_text=True)
                     if value not in (None, "", [], {}):
-                        survey_gmaps_coverage[title] += 1
+                        if title == "poi_id":
+                            survey_poi_ids_filled += 1
+                        else:
+                            survey_gmaps_coverage[title] += 1
                 survey_maps_rows_filled += 1
 
             coverage.update(survey_gmaps_coverage)
+            coverage["poi_id survei terisi"] = survey_poi_ids_filled
             coverage["Survei baris terisi data Maps"] = survey_maps_rows_filled
 
         _add_input_validations(survey_ws, survey_headers)
         _add_suggested_dropdowns(wb, survey_ws, survey_headers)
         validation_count = len(survey_ws.data_validations.dataValidation)
-        survey_ws.freeze_panes = "C2"
+        survey_ws.freeze_panes = "D2"
         survey_ws.auto_filter.ref = f"A1:{get_column_letter(survey_ws.max_column)}{survey_ws.max_row}"
         coverage["Alamat survey dilengkapi dari Maps"] = survey_address_filled
         coverage["Kategori survey dilengkapi"] = survey_category_filled
