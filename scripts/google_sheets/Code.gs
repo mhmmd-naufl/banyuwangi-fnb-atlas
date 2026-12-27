@@ -1,6 +1,7 @@
 /**
  * Bound script DataFnB untuk Google Sheets.
- * - Membuat survei_id saat baris kunjungan mulai diisi.
+ * - Mengisi data kandidat yang cocok berdasarkan poi_id.
+ * - Membuat survei_id/tanggal saat poi_id dipilih atau isian kunjungan dimulai.
  * - Memperbarui progres pada tab Kandidat jika tab itu tersedia.
  * Gunakan dari Google Sheets: Ekstensi > Apps Script, lalu simpan.
  * Tidak mengirim atau mengambil data dari laptop.
@@ -64,10 +65,17 @@ function onEdit(e) {
   const endRow = e.range.getLastRow();
   if (endRow < startRow) return;
 
+  const editStartColumn = e.range.getColumn();
+  const editEndColumn = e.range.getLastColumn();
+  const poiIdWasEdited = poiIdColumn >= editStartColumn && poiIdColumn <= editEndColumn;
   const rows = sheet.getRange(startRow, 1, endRow - startRow + 1, lastColumn).getValues();
   const visitColumns = DATAFNB_VISIT_FIELDS
     .map((field) => headers.indexOf(field))
     .filter((column) => column >= 0);
+  const visitFieldWasEdited = visitColumns.some(
+    (column) => column + 1 >= editStartColumn && column + 1 <= editEndColumn
+  );
+  if (!poiIdWasEdited && !visitFieldWasEdited) return;
 
   rows.forEach((row, index) => {
     const surveyId = String(row[surveyIdColumn - 1] || "").trim();
@@ -78,21 +86,67 @@ function onEdit(e) {
       const value = row[column];
       return value !== "" && value !== null;
     });
-    if (!surveyId && !hasVisitInput) return;
+    const startsVisit = poiIdWasEdited || (visitFieldWasEdited && hasVisitInput);
+    if (!surveyId && !startsVisit) return;
 
     const targetRow = startRow + index;
+    fillSurveyFromCandidate_(sheet.getParent(), sheet, targetRow, poiId, headers);
     if (!surveyId) {
       sheet
         .getRange(targetRow, surveyIdColumn)
         .setValue("SRV-" + Utilities.getUuid().toUpperCase());
     }
-    if (hasVisitInput && visitDateColumn && !row[visitDateColumn - 1]) {
+    if (startsVisit && visitDateColumn && !row[visitDateColumn - 1]) {
       sheet
         .getRange(targetRow, visitDateColumn)
         .setValue(new Date())
         .setNumberFormat("yyyy-mm-dd");
     }
     updateCandidateProgress_(poiId);
+  });
+}
+
+function fillSurveyFromCandidate_(spreadsheet, surveySheet, surveyRow, poiId, surveyHeaders) {
+  const candidates = spreadsheet.getSheetByName(DATAFNB_CANDIDATE_SHEET);
+  if (!candidates || candidates.getLastRow() < 2) return;
+
+  const candidateHeaders = candidates
+    .getRange(1, 1, 1, candidates.getLastColumn())
+    .getDisplayValues()[0]
+    .map((value) => String(value).trim());
+  const candidatePoiColumn = candidateHeaders.indexOf("poi_id") + 1;
+  if (!candidatePoiColumn) return;
+
+  const candidateRows = candidates
+    .getRange(2, 1, candidates.getLastRow() - 1, candidates.getLastColumn())
+    .getValues();
+  const match = candidateRows.find(
+    (row) => String(row[candidatePoiColumn - 1] || "").trim() === poiId
+  );
+  if (!match) return;
+
+  const alwaysRefresh = new Set(["nama_tempat", "area_atau_alamat", "kategori_perkiraan"]);
+  const neverCopy = new Set([
+    "poi_id",
+    "survei_id",
+    "tanggal_kunjungan",
+    "status_survei",
+    "jumlah_kunjungan",
+    "kunjungan_terakhir",
+  ]);
+
+  candidateHeaders.forEach((field, index) => {
+    const surveyColumn = surveyHeaders.indexOf(field) + 1;
+    if (!field || !surveyColumn || neverCopy.has(field) || field.startsWith("gmaps_")) return;
+
+    const value = match[index];
+    if (value === "" || value === null) return;
+
+    const target = surveySheet.getRange(surveyRow, surveyColumn);
+    const existing = target.getValue();
+    if (alwaysRefresh.has(field) || existing === "" || existing === null) {
+      target.setValue(value);
+    }
   });
 }
 
