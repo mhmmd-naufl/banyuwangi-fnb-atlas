@@ -8,10 +8,10 @@
 # Aturan: skor = 2 * jumlah sinyal nama yang cocok + 1 * jumlah sinyal lain yang cocok.
 # Kategori dengan skor tertinggi menang; seri -> kategori yang lebih dulu ditulis.
 # POI tanpa sinyal yang cocok -> "other_fnb".
-# Versi: 0.1
+# Versi: 0.2 (tambah kategori angkringan)
 
 [meta]
-versi = "0.1"
+versi = "0.2"
 fokus = ["coffee_shop", "cafe"]
 
 [kategori.coffee_shop]
@@ -47,11 +47,18 @@ sinyal = [
   "osm:amenity=fast_food", "google:fast_food_restaurant", "google:meal_takeaway", "google:meal_delivery",
 ]
 
-[kategori.warung]
-label = "Warung / warkop / angkringan"
-deskripsi = "Warung makan, warkop, angkringan, wedangan."
+[kategori.angkringan]
+label = "Angkringan / wedangan"
+deskripsi = "Angkringan, wedangan, warung malam khas Jawa."
 sinyal = [
-  "nama:warung", "nama:warkop", "nama:angkringan", "nama:wedangan", "nama:depot",
+  "nama:angkringan", "nama:wedangan",
+]
+
+[kategori.warung]
+label = "Warung / warkop"
+deskripsi = "Warung makan, warkop, depot."
+sinyal = [
+  "nama:warung", "nama:warkop", "nama:depot",
 ]
 
 [kategori.bakery]

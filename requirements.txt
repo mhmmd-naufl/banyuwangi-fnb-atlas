@@ -1,5 +1,6 @@
-# Fase 1 (collector, klasifikasi, tes) TIDAK butuh paket eksternal - cukup stdlib Python 3.11+.
-# Paket di bawah baru dibutuhkan mulai tahap analisis & visualisasi:
-pandas>=2.2
-folium>=0.17
-pytest>=8.0
+# Fase 0/fondasi (collector OSM, klasifikasi, tes) TIDAK butuh paket eksternal - cukup stdlib Python 3.11+.
+# Paket di bawah dibutuhkan mulai eksekusi rencana 1 bulan (Minggu 2-4):
+pandas>=2.2        # analisis & pembersihan tabel
+folium>=0.17       # peta HTML interaktif
+playwright>=1.50   # scraping Google Maps (jalankan: playwright install chromium)
+pytest>=8.0        # tes (opsional; unittest sudah cukup)

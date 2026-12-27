@@ -1,47 +1,75 @@
-# 03 — Sumber Data & Catatan Etika
+# 03 — Sumber Data, Kebijakan Publikasi & Belajar Scraping
 
 ## Perbandingan sumber
 
-| Sumber | Data yang didapat | Akses & biaya | Risiko / batasan | Peran di fase 1 |
+| Sumber | Data yang didapat | Akses & biaya | Risiko / batasan | Peran |
 |---|---|---|---|---|
-| **OpenStreetMap (Overpass API)** | nama, kategori, koordinat, alamat, jam buka (jika ada) | gratis, tanpa kunci | coverage FnB Indonesia sedang, atribut sering kosong | **Fondasi utama** — data boleh disimpan & dipublikasikan |
-| **Google Places API (New)** | nama, alamat, koordinat, rating, jumlah ulasan, `price_level`, jam buka, tipe, status buka; ulasan hanya ±5 per tempat | berbayar per request (ada kuota gratis bulanan), butuh API key | ToS membatasi caching: `place_id` boleh disimpan permanen, konten lain umumnya tidak boleh di-cache lama | Discovery + validasi; pelengkap OSM |
-| **Scraping Google Maps (non-API)** | semua ulasan, foto, info menu | gratis, teknis | melanggar ToS, rapuh (captcha/blokir), risiko hukum | **Tidak disarankan** jadi sumber utama. Kalau tetap dipakai: pelan, simpan agregat, tanpa identitas reviewer, jangan dipublikasikan mentah |
-| **Foursquare Places** | nama, kategori, koordinat, popularitas | API berbayar/kuota terbatas | coverage tidak merata, aturan caching sendiri | Opsional, cross-check |
-| **GoFood / GrabFood / ShopeeFood** | menu, harga aktual, promo, jam operasional | tertutup (app-only), tidak ada API publik | melanggar ToS bila di-scrape | Fase 2 — alternatif: **sampel menu manual** 30–50 POI |
-| **Instagram / TikTok** | follower, aktivitas posting, promo, engagement, jumlah posting per lokasi | API resmi sangat terbatas (Graph API untuk akun sendiri) | scraping publik melanggar ToS + butuh login; risiko akun | Fase 2 — snapshot manual akun bisnis publik; tanpa data pribadi |
-| **Survei lapangan / observasi** | harga, porsi, parkir, WiFi, kapasitas, suasana | waktu & tenaga | sampel kecil | **Golden set** + data 100% boleh disimpan |
-| **Statistik resmi (BPS, Disparbud, dll.)** | populasi kecamatan, jumlah usaha, kunjungan wisatawan | gratis | granularitas rendah, publikasi tahunan | Penyebut (kepadatan per 10 ribu penduduk) & konteks |
+| **OpenStreetMap (Overpass API)** | nama, kategori, koordinat, alamat, jam buka (jika ada) | gratis, tanpa kunci | coverage FnB Indonesia sedang, atribut sering kosong | **Fondasi publik** — boleh disimpan & dipublikasikan |
+| **Google Maps — scraping (Playwright)** | nama, kategori, rating, jumlah ulasan, alamat, jam buka, status, link menu/website, koordinat, foto | gratis, perlu belajar | melanggar ToS; rapuh (captcha/blokir); hasil = lapis **internal** | **T1 internal + jalur belajar scraping** |
+| **Google Places API (New)** | sama seperti Google Maps, resmi, terstruktur | berbayar (ada kuota gratis), perlu API key | ToS membatasi caching (hanya `place_id` boleh permanen) | Alternatif resmi kalau scraping diblokir / butuh data bersih |
+| **Survei lapangan** | harga aktual, menu, kapasitas, atribut fisik, keramaian, kualitas | waktu & tenaga; **sudah ada beberapa data kunjungan** | sampel kecil, subjektif | **Ground truth (T3)** + data 100% boleh dipublikasikan |
+| **Menu yang dipublikasikan** | nama item, harga, ukuran | link menu Google Maps, bio IG, website, foto menu | tidak semua usaha punya; foto perlu dibaca | **T2 — sumber utama detail kopi** |
+| **GoFood / GrabFood / ShopeeFood** | menu, harga platform, promo | tertutup (app-only) | melanggar ToS bila di-scrape | Tidak dipakai; alternatif: sampel menu manual |
+| **Instagram / TikTok** | follower, aktivitas posting, promo, bio | API resmi sangat terbatas; publik perlu login | rapuh, berisiko akun | Opsional (fase 2) — snapshot manual akun bisnis publik |
+| **Foursquare Places** | nama, kategori, koordinat | API terbatas | coverage tidak merata | Opsional, cross-check |
+| **Statistik resmi (BPS, Disparbud)** | populasi kecamatan, jumlah usaha, kunjungan wisatawan | gratis | granularitas rendah | Penyebut (per 10 ribu penduduk) & konteks |
 
-## Keputusan yang disarankan untuk fase 1
+## Keputusan sumber (fase 1 bulan)
 
-1. **Mulai dari OSM** — nol biaya, legal, sudah ada collector (`scripts/collect_osm.py`).
-2. **Verifikasi & lengkapi dengan Google Places API** (kalau sudah punya API key): pakai untuk
-   menemukan POI yang belum ada di OSM dan mengambil `rating` / `review_count` / jam buka.
-3. **Golden set manual** di 1 kelurahan padat sebagai pembanding presisi/recall.
-4. **Untuk publikasi:** hanya data OSM (atribusi © OpenStreetMap contributors, ODbL),
-   hasil survei sendiri, dan metrik agregat. Dump mentah Google tidak dipublikasikan.
+1. **OSM** = fondasi publik (gratis, legal, collector sudah ada).
+2. **Scraping Google Maps** = pelengkap data T1 (rating, ulasan, jam buka, link menu) untuk
+   **internal** sekaligus sarana belajar scraping. Mulai dari Google Maps dulu; IG/TikTok
+   menyusul kalau waktu masih ada.
+3. **Menu publik** = sumber detail kopi (semua item) → `menu_item`, lalu turunkan harga acuan.
+4. **Survei lapangan** = data kunjungan yang sudah ada diinput lewat template; tambahan
+   survei hanya untuk 1 kawasan deep-dive (bukan semua POI).
+5. **Publikasi terbuka** memakai **lapis publik saja** (lihat di bawah).
 
-> Catatan jujur soal time-series: nilai `review_count` dari Google adalah konten Google,
-> dan ToS Google membatasi penyimpanan konten di luar `place_id`. Kalau targetnya dataset
-> publik jangka panjang, andalkan snapshot yang sumbernya boleh disimpan (OSM, survei) dan
-> jadikan angka Google sebagai validasi internal. Ini bukan nasihat hukum — kalau proyek
-> mau dipublikasikan luas, baca ulang ToS Google Maps Platform terbaru.
+## Kebijakan publikasi — 3 lapis
 
-## Aturan praktis saat mengambil data
+| Lapis | Isi | Tempat | Dibagikan? |
+|---|---|---|---|
+| **0 — Mentah** | dump HTML/JSON scraping, foto mentah, `.env`, API key, log | `data/raw/`, lokal | ❌ tidak pernah |
+| **1 — Internal** | data gabungan + field Google/scraping (rating, jumlah ulasan, jam buka), teks ulasan, snapshot Google, harga dari platform | `data/processed/`, lokal/private | ❌ tidak keluar |
+| **2 — Publik** | POI dari OSM (atribusi © OpenStreetMap contributors, ODbL), data survei sendiri, menu yang dipublikasikan, `poi_tag` yang buktinya publik/survei, agregat yang dihitung dari lapis publik, peta HTML, kamus data | folder/rilis publik | ✅ ya |
 
-- **Rate limit:** beri jeda antar-request; jangan paralel agresif.
-- **User-Agent jelas** (sudah di-set di collector OSM).
-- **Provenance:** setiap record menyimpan `source`, `source_id`, `collected_at`.
-- **Tanpa data pribadi:** jangan simpan nama/ID reviewer, nomor HP, akun pribadi.
-- **Kunci API** hanya di `.env` (masuk `.gitignore`); jangan pernah di-commit.
-- **Hormati perubahan:** kalau sumber memblokir atau mengubah struktur, catat di `docs/` dan
-  sesuaikan collector.
+Aturan praktis:
 
-## Rencana sumber per fase
+- **Publik = data & kesimpulan milik sendiri**, bukan dump platform orang lain.
+- Field Google (`rating`, `review_count`, jam buka Google) tetap di lapis internal; di peta
+  publik tidak ditampilkan. Analisis yang mencampur data internal ditandai "internal".
+- Tidak ada data pribadi (nama/akun reviewer, nomor HP, foto orang) di lapis mana pun.
+- Kunci API hanya di `.env` (masuk `.gitignore`).
 
-| Fase | Sumber |
+## Jalur belajar scraping (sambil jalan, timebox)
+
+| Tahap | Materi | Praktik |
+|---|---|---|
+| 1. Dasar HTTP | request/response, header, status code, rate limit, JSON | Collector OSM sudah jadi contoh (`src/datafnb/collect/osm.py`) |
+| 2. HTML & selector | parsing HTML, CSS selector, tabel | Ambil data dari halaman yang mengizinkan (mis. halaman publik biasa) |
+| 3. Browser automation | Playwright: buka halaman, klik, scroll, tunggu elemen, ambil teks | Google Maps: cari per kecamatan, scroll feed hasil, buka panel detail, ambil field T1 |
+| 4. Struktur & ketahanan | simpan JSONL, retry, jeda, logging, dedupe, batas batch | Collector Google Maps v1 + penyimpanan raw |
+| 5. Etika, legal & skala | ToS, `robots.txt`, batas wajar, kapan berhenti | Tulis aturan main pribadi sebelum menambah sumber baru (mis. IG) |
+
+**Aturan aman saat scraping (tulis di kepala, bukan cuma di doc):**
+
+- Jeda 2–5 detik antar-request; batch kecil (per kecamatan / per kata kunci).
+- Pakai akun Google khusus (bukan akun utama), berhenti kalau muncul captcha/blokir —
+  **jangan** coba bypass.
+- Hanya ambil data publik yang terlihat tanpa login; jangan simpan identitas reviewer.
+- Hasil scraping = lapis internal; jangan pernah commit/publikasikan mentah.
+- Scraping untuk belajar & riset pribadi; kalau nanti ingin dipublikasikan luas,
+  pertimbangkan Google Places API resmi atau OSM + survei.
+
+> Catatan jujur: scraping Google Maps melanggar ToS mereka dan bisa kena blokir.
+> Itu risiko yang diterima secara sadar untuk jalur belajar; karena itu lapis publik
+> dibangun dari OSM + survei + menu publik, bukan dari hasil scraping.
+
+## Rencana sumber per minggu
+
+| Minggu | Sumber utama |
 |---|---|
-| Fase 1 (Minggu 1–2) | OSM, golden set manual, (opsional) Google Places API |
-| Fase 2 (Minggu 3–6) | + ulasan teks anonim, sampel harga menu, snapshot sosmed (manual/API resmi), statistik BPS |
-| Fase 3 | snapshot rutin, publikasi dataset, dashboard |
+| 1 | OSM + (belajar) Google Maps |
+| 2 | Google Maps (T1) + OSM |
+| 3 | Menu publik + survei lapangan + `poi_tag` |
+| 4 | Semua sumber → agregat publik + peta + rilis |

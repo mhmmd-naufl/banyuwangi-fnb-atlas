@@ -33,6 +33,14 @@ class TestClassify(unittest.TestCase):
         # sinyal nama seri (2 vs 2) -> kategori yang ditulis lebih dulu menang
         self.assertEqual(classify("Warung Kopi Mantap"), "coffee_shop")
 
+    def test_angkringan(self):
+        self.assertEqual(classify("Angkringan Pak Kumis"), "angkringan")
+        # seri nama (angkringan vs warung) -> kategori yang ditulis lebih dulu menang
+        self.assertEqual(classify("Warung Angkringan Mbah Joyo"), "angkringan")
+
+    def test_warkop_tetap_warung(self):
+        self.assertEqual(classify("Warkop Sahabat"), "warung")
+
     def test_warung_makan(self):
         self.assertEqual(
             classify("Warung Makan Bu Sri", {"amenity": "restaurant"}), "warung"
