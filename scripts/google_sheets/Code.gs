@@ -9,6 +9,7 @@ const DATAFNB_SURVEY_SHEET = "Survei";
 const DATAFNB_CANDIDATE_SHEET = "Kandidat";
 const DATAFNB_VISIT_FIELDS = [
   "tanggal_kunjungan",
+  "kategori_perkiraan",
   "format_tempat",
   "harga_americano",
   "harga_kopi_susu",
