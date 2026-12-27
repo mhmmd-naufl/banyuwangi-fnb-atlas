@@ -16,6 +16,7 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.workbook.defined_name import DefinedName
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WORKBOOK = ROOT / "data" / "reference" / "survei_diisi.xlsx"
@@ -230,6 +231,95 @@ def _add_input_validations(ws, header_columns: dict[str, int]) -> int:
     return len(ws.data_validations.dataValidation)
 
 
+def _add_suggested_dropdowns(wb, ws, header_columns: dict[str, int]) -> None:
+    """Dropdown saran untuk kolom multi-isian; teks bebas tetap diperbolehkan."""
+    if "Daftar" not in wb.sheetnames:
+        return
+    choices = wb["Daftar"]
+    groups = [
+        (
+            "metode_seduh",
+            "DataFnBMetodeSeduh",
+            "metode_seduh (opsi)",
+            ["Espresso", "V60", "Kalita Wave", "French press", "AeroPress", "Syphon", "Mokapot", "Tubruk", "Cold brew", "Manual brew lain", "Tidak tahu"],
+            "Metode seduh umum",
+        ),
+        (
+            "biji_kopi",
+            "DataFnBBijiKopi",
+            "biji_kopi (opsi)",
+            ["Arabika", "Robusta", "Liberika", "Blend/campuran", "Single origin", "Biji lokal Ijen/Banyuwangi", "Lainnya", "Tidak tahu"],
+            "Contoh jenis/informasi biji; boleh diganti nama origin/roaster",
+        ),
+        (
+            "segmen_pengunjung",
+            "DataFnBSegmen",
+            "segmen_pengunjung (contoh)",
+            ["pelajar", "mahasiswa", "pekerja remote", "keluarga", "wisatawan", "nongkrong", "komunitas"],
+            "Segmen pengunjung; beberapa nilai bisa digabung dengan ;",
+        ),
+        (
+            "speciality_tags",
+            "DataFnBSpecialityTags",
+            "speciality_tags",
+            None,
+            "Daftar tag; beberapa nilai bisa digabung dengan ;",
+        ),
+    ]
+
+    def list_range(label: str, values: list[str] | None, description: str) -> tuple[int, int]:
+        matched = [
+            row
+            for row in range(2, choices.max_row + 1)
+            if choices.cell(row, 1).value == label and choices.cell(row, 2).value
+        ]
+        existing = {str(choices.cell(row, 2).value): row for row in matched}
+        if values is not None and (not all(value in existing for value in values) or len(matched) != len(values)):
+            start = choices.max_row + 2
+            for offset, value in enumerate(values):
+                row = start + offset
+                choices.cell(row, 1, label)
+                choices.cell(row, 2, value)
+                choices.cell(row, 3, description)
+            return start, start + len(values) - 1
+        if not matched:
+            raise ValueError(f"Daftar pilihan {label!r} tidak ditemukan pada sheet Daftar")
+        rows = sorted(existing.values())
+        if rows != list(range(rows[0], rows[0] + len(rows))):
+            raise ValueError(f"Daftar pilihan {label!r} harus berurutan pada sheet Daftar")
+        return rows[0], rows[-1]
+
+    last_row = max(ws.max_row, 717)
+    existing_ranges = [str(dv.sqref) for dv in ws.data_validations.dataValidation]
+    for field, defined_name, list_label, values, description in groups:
+        if field not in header_columns:
+            continue
+        start_row, end_row = list_range(list_label, values, description)
+        if defined_name in wb.defined_names:
+            del wb.defined_names[defined_name]
+        wb.defined_names.add(
+            DefinedName(
+                defined_name,
+                attr_text=f"'{choices.title}'!$B${start_row}:$B${end_row}",
+            )
+        )
+        column = get_column_letter(header_columns[field])
+        if any(f"{column}2:" in ranges for ranges in existing_ranges):
+            continue
+        validation = DataValidation(
+            type="list",
+            formula1=f"={defined_name}",
+            allow_blank=True,
+            showErrorMessage=False,
+            showInputMessage=True,
+            promptTitle=field,
+            prompt="Dropdown sebagai saran satu nilai. Untuk beberapa nilai, pisahkan dengan ;.",
+        )
+        ws.add_data_validation(validation)
+        validation.add(f"{column}2:{column}{last_row}")
+        existing_ranges.append(f"{column}2:{column}{last_row}")
+
+
 def update_workbook(
     workbook_path: Path = DEFAULT_WORKBOOK,
     details_path: Path = DEFAULT_DETAILS,
@@ -409,7 +499,9 @@ def update_workbook(
             coverage.update(survey_gmaps_coverage)
             coverage["Survei baris terisi data Maps"] = survey_maps_rows_filled
 
-        validation_count = _add_input_validations(survey_ws, survey_headers)
+        _add_input_validations(survey_ws, survey_headers)
+        _add_suggested_dropdowns(wb, survey_ws, survey_headers)
+        validation_count = len(survey_ws.data_validations.dataValidation)
         survey_ws.freeze_panes = "C2"
         survey_ws.auto_filter.ref = f"A1:{get_column_letter(survey_ws.max_column)}{survey_ws.max_row}"
         coverage["Alamat survey dilengkapi dari Maps"] = survey_address_filled
