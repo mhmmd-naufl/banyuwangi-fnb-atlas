@@ -146,6 +146,43 @@ class TestImportGoogleSheetsSurvey(unittest.TestCase):
             import_export(self.export_path, self.local_path, self.output_path)
         self.assertFalse(self.output_path.exists())
 
+    def test_master_tetap_dengan_satu_backup_bergilir(self):
+        self._make_export([
+            {"survei_id": "SRV-001", "poi_id": "bwi-a", "rating_rasa_1_5": 4}
+        ])
+        first = import_export(self.export_path, self.local_path, self.output_path)
+        self.assertIsNone(first["backup_path"])
+
+        self._make_export([
+            {"survei_id": "SRV-001", "poi_id": "bwi-a", "rating_rasa_1_5": 4},
+            {"survei_id": "SRV-002", "poi_id": "bwi-a", "rating_rasa_1_5": 5},
+        ])
+        second = import_export(self.export_path, self.output_path, self.output_path)
+        backup_path = self.root / "hasil_backup.xlsx"
+        self.assertEqual(second["backup_path"], backup_path.resolve())
+        self.assertTrue(backup_path.is_file())
+
+        backup = load_workbook(backup_path, data_only=True)
+        backup_ws = backup["Survei"]
+        backup_headers = {cell.value: cell.column for cell in backup_ws[1] if cell.value}
+        self.assertEqual(
+            sum(1 for row in range(2, backup_ws.max_row + 1)
+                if backup_ws.cell(row, backup_headers["survei_id"]).value),
+            1,
+        )
+        backup.close()
+
+        master = load_workbook(self.output_path, data_only=True)
+        master_ws = master["Survei"]
+        master_headers = {cell.value: cell.column for cell in master_ws[1] if cell.value}
+        ids = [
+            master_ws.cell(row, master_headers["survei_id"]).value
+            for row in range(2, master_ws.max_row + 1)
+            if master_ws.cell(row, master_headers["survei_id"]).value
+        ]
+        self.assertCountEqual(ids, ["SRV-001", "SRV-002"])
+        master.close()
+
 
 if __name__ == "__main__":
     unittest.main()

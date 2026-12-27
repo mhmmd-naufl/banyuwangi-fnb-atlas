@@ -28,6 +28,9 @@ output/*
 # (internal; jangan ikut commit/publikasi mentah)
 data/reference/survei_diisi.xlsx
 data/reference/survei_diisi_detail.xlsx
+data/reference/survei_diisi_lokal.xlsx
+data/reference/survei_diisi_lokal_backup.xlsx
+data/reference/.survei_diisi_lokal.pending.xlsx
 data/reference/survei_diisi_hasil_import_*.xlsx
 data/reference/survei_hp*.xlsx
 

@@ -71,8 +71,8 @@ Panduan setup Google Sheets dan Apps Script ada di
 [`docs/vibecoding/07-google-sheets-workflow.md`](docs/vibecoding/07-google-sheets-workflow.md).
 Apps Script membuat `survei_id` dan mencatat progres di Google Sheets. Untuk membawa
 hasil survei ke lokal, unduh Sheets sebagai `.xlsx`, lalu jalankan importer di atas.
-Importer membuat workbook hasil baru, mencocokkan berdasarkan `poi_id` dan `survei_id`,
-dan tidak mengimpor kolom `gmaps_*`. Jangan unggah snapshot Google Maps ke Sheets tanpa
+Importer menjaga satu master lokal dan satu backup bergilir, mencocokkan berdasarkan `poi_id`
+dan `survei_id`, serta tidak mengimpor kolom `gmaps_*`. Jangan unggah snapshot Google Maps ke Sheets tanpa
 keputusan eksplisit; workbook terisi dan data mentah tidak masuk repo ini.
 
 ## Struktur repo

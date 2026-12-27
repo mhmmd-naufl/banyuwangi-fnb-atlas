@@ -1,14 +1,17 @@
-"""Import ekspor Google Sheets ke salinan workbook survei lokal.
+"""Import ekspor Google Sheets ke satu master workbook survei lokal.
 
 Contoh:
     python scripts/import_survei_google_sheets.py --export "C:/Users/.../survei_hp.xlsx"
 
-Sumber dan workbook lokal tidak ditimpa. Hasil ditulis ke file baru.
+Impor pertama membuat survei_diisi_lokal.xlsx. Impor berikutnya memperbarui file
+itu dan menyimpan satu backup bergilir sebelum menggantinya.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
+import shutil
 import sys
 from copy import copy
 from datetime import date, datetime
@@ -24,6 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from buat_template_survei import KOLOM  # noqa: E402
 
 DEFAULT_WORKBOOK = ROOT / "data" / "reference" / "survei_diisi.xlsx"
+DEFAULT_OUTPUT = ROOT / "data" / "reference" / "survei_diisi_lokal.xlsx"
 CANDIDATE_SHEET = "Daftar_CoffeeShop"
 SURVEY_SHEET = "Survei"
 SURVEY_FIELDS = {"survei_id", "poi_id", *(column[0] for column in KOLOM)}
@@ -171,26 +175,33 @@ def _refresh_candidate_progress(candidate_ws, survey_ws) -> tuple[int, int, int]
 
 def import_export(
     export_path: Path,
-    workbook_path: Path = DEFAULT_WORKBOOK,
+    workbook_path: Path | None = None,
     output_path: Path | None = None,
     sheet_name: str = SURVEY_SHEET,
-) -> dict[str, int | Path | list[str]]:
-    """Merge survei dari ekspor .xlsx; kosong tidak menghapus nilai lokal."""
+) -> dict[str, int | Path | list[str] | None]:
+    """Merge survei ke master tetap; kosong tidak menghapus nilai lokal."""
     export_path = export_path.resolve()
+    if workbook_path is None:
+        workbook_path = DEFAULT_OUTPUT if DEFAULT_OUTPUT.exists() else DEFAULT_WORKBOOK
     workbook_path = workbook_path.resolve()
+    if output_path is None:
+        output_path = DEFAULT_OUTPUT
+    output_path = output_path.resolve()
+    backup_path = output_path.with_name(f"{output_path.stem}_backup{output_path.suffix}")
+    pending_path = output_path.with_name(f".{output_path.stem}.pending{output_path.suffix}")
+
     if not export_path.is_file():
         raise FileNotFoundError(f"File ekspor tidak ditemukan: {export_path}")
     if not workbook_path.is_file():
         raise FileNotFoundError(f"Workbook lokal tidak ditemukan: {workbook_path}")
-
-    if output_path is None:
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_path = workbook_path.with_name(f"{workbook_path.stem}_hasil_import_{stamp}.xlsx")
-    output_path = output_path.resolve()
-    if output_path in {export_path, workbook_path}:
-        raise ValueError("File hasil harus berbeda dari file ekspor dan workbook sumber")
-    if output_path.exists():
-        raise FileExistsError(f"File hasil sudah ada, pilih nama lain: {output_path}")
+    if output_path == export_path:
+        raise ValueError("File hasil tidak boleh sama dengan file ekspor")
+    if output_path == DEFAULT_WORKBOOK.resolve():
+        raise ValueError("survei_diisi.xlsx adalah sumber asli dan tidak boleh menjadi file hasil")
+    if pending_path.exists():
+        raise FileExistsError(
+            f"Ada file sementara dari proses sebelumnya: {pending_path}; periksa sebelum menghapusnya"
+        )
 
     source_wb = load_workbook(export_path, read_only=True, data_only=True)
     try:
@@ -337,9 +348,25 @@ def import_export(
             candidate_ws, survey_ws
         )
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        wb.save(output_path)
+        try:
+            wb.save(pending_path)
+        except Exception:
+            pending_path.unlink(missing_ok=True)
+            raise
     finally:
         wb.close()
+
+    backup_created = False
+    try:
+        if output_path.exists():
+            if backup_path in {export_path, workbook_path}:
+                raise ValueError("File backup bertabrakan dengan file ekspor atau workbook sumber")
+            shutil.copy2(output_path, backup_path)
+            backup_created = True
+        os.replace(pending_path, output_path)
+    except Exception:
+        pending_path.unlink(missing_ok=True)
+        raise
 
     return {
         "imported": imported,
@@ -350,14 +377,23 @@ def import_export(
         "total_visits": total_visits,
         "ignored_columns": ignored_columns,
         "output_path": output_path,
+        "backup_path": backup_path if backup_created else None,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export", required=True, type=Path, help="ekspor Google Sheets (.xlsx)")
-    parser.add_argument("--workbook", type=Path, default=DEFAULT_WORKBOOK, help="workbook lokal sumber")
-    parser.add_argument("--out", type=Path, help="nama file hasil; default membuat file baru bertanggal")
+    parser.add_argument(
+        "--workbook",
+        type=Path,
+        help="workbook lokal sumber; default memakai survei_diisi_lokal.xlsx jika sudah ada",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        help=f"master hasil lokal (default: {DEFAULT_OUTPUT.name})",
+    )
     parser.add_argument("--sheet", default=SURVEY_SHEET, help="nama tab survei di ekspor (default: Survei)")
     args = parser.parse_args(argv)
 
@@ -378,7 +414,9 @@ def main(argv: list[str] | None = None) -> int:
     if result["ignored_columns"]:
         print(f"Kolom tambahan diabaikan: {', '.join(result['ignored_columns'])}")
     print("Kolom gmaps_* tidak diimpor.")
-    print(f"File hasil: {result['output_path']}")
+    print(f"Master lokal: {result['output_path']}")
+    if result["backup_path"]:
+        print(f"Backup sebelumnya: {result['backup_path']}")
     return 0
 
 

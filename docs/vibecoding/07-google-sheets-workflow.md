@@ -4,7 +4,7 @@
 
 - **Google Sheets**: tempat mencatat kunjungan lewat HP.
 - **Google Apps Script**: membuat `survei_id` dan memperbarui status kunjungan di Sheets.
-- **File lokal**: salinan utama data; skrip Python mengambil hasil Sheets dan membuat workbook gabungan baru.
+- **File lokal**: salinan utama data; skrip Python menggabungkan hasil Sheets ke satu master tetap dan menyimpan satu backup bergilir.
 - **GitHub**: menyimpan kode/panduan, bukan workbook survei terisi.
 
 Ketiganya tidak tersinkron otomatis. Apps Script tidak dapat menulis langsung ke file di laptop.
@@ -29,16 +29,8 @@ Script hanya bekerja pada Google Sheets yang terhubung dengannya. Mengedit file 
    ```
 
    Ganti `survei_hp.xlsx` dengan nama/path file yang kamu unduh.
-3. Skrip membaca `data/reference/survei_diisi.xlsx` dan membuat file hasil baru bernama seperti `survei_diisi_hasil_import_20261228_153000.xlsx` di folder yang sama. File sumber tidak ditimpa.
-4. Periksa file hasil. Untuk impor berikutnya, gunakan file hasil terakhir sebagai workbook sumber, misalnya:
-
-   ```powershell
-   python scripts/import_survei_google_sheets.py `
-     --workbook "data/reference/survei_diisi_hasil_import_20261228_153000.xlsx" `
-     --export "$env:USERPROFILE\Downloads\survei_hp_terbaru.xlsx"
-   ```
-
-   Pakai nama file hasilmu sendiri pada `--workbook`.
+3. Impor pertama membaca `data/reference/survei_diisi.xlsx` dan membuat master kerja `data/reference/survei_diisi_lokal.xlsx`. File sumber awal tetap utuh.
+4. Pada impor berikutnya, jalankan perintah yang sama. Skrip otomatis memakai master kerja tadi dan menyimpan versi sebelumnya sebagai `survei_diisi_lokal_backup.xlsx` sebelum memperbaruinya. Hanya ada satu master kerja dan satu backup bergilir.
 
 ## Aturan impor
 
