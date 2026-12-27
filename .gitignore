@@ -27,6 +27,7 @@ output/*
 # Salinan survei terisi berisi kandidat Google Maps + data lapangan lokal
 # (internal; jangan ikut commit/publikasi mentah)
 data/reference/survei_diisi.xlsx
+data/reference/survei_diisi_detail.xlsx
 
 # OS / editor
 .DS_Store

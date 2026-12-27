@@ -52,6 +52,11 @@ python scripts/collect_gmaps.py --dry-run                      # lihat URL penca
 python scripts/collect_gmaps.py --queries "coffee shop" --limit 20   # uji cepat
 python scripts/collect_gmaps.py --headful                      # browser kelihatan (kalau kena captcha)
 python scripts/collect_gmaps.py                                # semua query di config/queries.toml
+
+# 6. Detail bisnis dari kandidat spreadsheet (internal; resumable, jeda >=2 detik)
+python scripts/collect_gmaps_details.py --limit 5             # uji kecil
+python scripts/collect_gmaps_details.py                       # lanjutkan semua detail yang belum diambil
+python scripts/update_gmaps_workbook.py                       # buat survei_diisi_detail.xlsx tanpa menimpa file sumber
 ```
 
 Paket yang dibutuhkan mulai eksekusi: `pip install -r requirements.txt`
@@ -79,11 +84,14 @@ DataFnB/
 │  ├─ metrics.py           # metrik (median, review velocity, segmen harga)
 │  └─ collect/
 │     ├─ osm.py            # collector OpenStreetMap / Overpass (publik)
-│     └─ gmaps.py          # scraper Google Maps via Playwright (internal)
+│     ├─ gmaps.py          # scraper Google Maps via Playwright (internal)
+│     └─ gmaps_details.py  # detail profil usaha dengan whitelist field
 ├─ scripts/
 │  ├─ check_setup.py       # smoke test lingkungan
 │  ├─ collect_osm.py       # CLI collector OSM
-│  └─ collect_gmaps.py     # CLI scraper Google Maps (Playwright)
+│  ├─ collect_gmaps.py     # CLI scraper Google Maps (Playwright)
+│  ├─ collect_gmaps_details.py # ambil detail halaman usaha secara resumable
+│  └─ update_gmaps_workbook.py # gabungkan data internal ke workbook lokal
 ├─ tests/                  # unit test (stdlib unittest)
 ├─ data/
 │  ├─ raw/                 # respons mentah (tidak di-commit)

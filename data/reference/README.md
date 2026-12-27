@@ -1,11 +1,12 @@
 # data/reference
 
-`survei_template.xlsx` adalah master yang boleh di-commit. `survei_diisi.xlsx` adalah salinan kerja lokal berisi kandidat Google Maps + isian lapangan; file ini di-ignore Git karena memuat data internal.
+`survei_template.xlsx` adalah master yang boleh di-commit. `survei_diisi.xlsx` dan `survei_diisi_detail.xlsx` adalah salinan kerja lokal berisi kandidat Google Maps + isian lapangan; keduanya di-ignore Git karena memuat data internal.
 
 | File | Isi |
 |---|---|
 | `survei_template.xlsx` | Template observasi lapangan (1 baris = 1 kunjungan) — Excel, ada dropdown & sheet `Daftar` pilihan tag. Penjelasan kolom: `docs/05-taksonomi-speciality.md` |
 | `survei_diisi.xlsx` | Salinan kerja lokal: berisi 666 kandidat awal nama coffee shop/kafe dari Google Maps; verifikasi dulu, lalu lengkapi kolom survei setelah berkunjung (tidak di-commit/dipublikasikan mentah) |
+| `survei_diisi_detail.xlsx` | Salinan lokal yang sama, ditambah detail profil Google Maps pada sheet `Daftar_CoffeeShop` (internal; tidak di-commit/dipublikasikan mentah) |
 | `golden_set.csv` | (nanti) sampel manual 30–50 POI untuk uji presisi/recall |
 
 Cara pakai:

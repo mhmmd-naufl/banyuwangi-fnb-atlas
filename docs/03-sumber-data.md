@@ -5,7 +5,7 @@
 | Sumber | Data yang didapat | Akses & biaya | Risiko / batasan | Peran |
 |---|---|---|---|---|
 | **OpenStreetMap (Overpass API)** | nama, kategori, koordinat, alamat, jam buka (jika ada) | gratis, tanpa kunci | coverage FnB Indonesia sedang, atribut sering kosong | **Fondasi publik** — boleh disimpan & dipublikasikan |
-| **Google Maps — scraping (Playwright)** | nama, kategori, rating, jumlah ulasan, alamat, jam buka, status, link menu/website, koordinat, foto | gratis, perlu belajar | melanggar ToS; rapuh (captcha/blokir); hasil = lapis **internal** | **T1 internal + jalur belajar scraping** |
+| **Google Maps — scraping (Playwright)** | nama, kategori, koordinat, alamat, rating/jumlah ulasan; detail usaha yang tampil seperti jam lengkap, tautan website/menu, layanan, atribut, atau label harga (jika ada) | gratis, perlu belajar | melanggar ToS; rapuh (captcha/blokir); hasil = lapis **internal**; tidak ambil nomor HP atau identitas/konten reviewer | **T1 internal + jalur belajar scraping** |
 | **Google Places API (New)** | sama seperti Google Maps, resmi, terstruktur | berbayar (ada kuota gratis), perlu API key | ToS membatasi caching (hanya `place_id` boleh permanen) | Alternatif resmi kalau scraping diblokir / butuh data bersih |
 | **Survei lapangan** | harga aktual, menu, kapasitas, atribut fisik, keramaian, kualitas | waktu & tenaga; **sudah ada beberapa data kunjungan** | sampel kecil, subjektif | **Ground truth (T3)** + data 100% boleh dipublikasikan |
 | **Menu yang dipublikasikan** | nama item, harga, ukuran | link menu Google Maps, bio IG, website, foto menu | tidak semua usaha punya; foto perlu dibaca | **T2 — sumber utama detail kopi** |
