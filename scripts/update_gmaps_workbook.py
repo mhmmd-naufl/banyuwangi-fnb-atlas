@@ -1,6 +1,7 @@
-"""Gabungkan data kartu & detail Google ke sheet Daftar_CoffeeShop secara lokal.
+"""Gabungkan detail Google ke workbook lokal dan lengkapi kandidat yang bisa dipastikan.
 
-Semua field hasilnya internal; survei personal (sheet Survei) tidak diisi otomatis.
+Kolom observasi pribadi (harga aktual, fasilitas saat kunjungan, rasa, dan lain-lain)
+tidak ditebak dari Maps; hasil Google tetap internal.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from typing import Any
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WORKBOOK = ROOT / "data" / "reference" / "survei_diisi.xlsx"
@@ -78,6 +80,70 @@ def _json_cell(value: Any) -> str | None:
     if value in (None, "", [], {}):
         return None
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _add_input_validations(ws, header_columns: dict[str, int]) -> int:
+    """Tambahkan validasi angka/tanggal tanpa menggandakan dropdown yang sudah ada."""
+    last_row = max(ws.max_row, 717)
+    existing = [str(dv.sqref) for dv in ws.data_validations.dataValidation]
+
+    def covered(column: str) -> bool:
+        return any(f"{column}2:" in ranges or f"{column}2:{column}" in ranges for ranges in existing)
+
+    def add(dv: DataValidation, column: str) -> None:
+        if covered(column):
+            return
+        ws.add_data_validation(dv)
+        dv.add(f"{column}2:{column}{last_row}")
+        existing.append(f"{column}2:{column}{last_row}")
+
+    date_col = get_column_letter(header_columns["tanggal_kunjungan"])
+    date_validation = DataValidation(
+        type="date",
+        operator="between",
+        formula1="DATE(2000,1,1)",
+        formula2="DATE(2035,12,31)",
+        allow_blank=True,
+        showErrorMessage=True,
+        errorTitle="Tanggal tidak valid",
+        error="Masukkan tanggal kunjungan yang valid.",
+        showInputMessage=True,
+        promptTitle="Tanggal kunjungan",
+        prompt="Pilih/isi tanggal kunjungan; format tampilan YYYY-MM-DD.",
+    )
+    add(date_validation, date_col)
+    for row in range(2, last_row + 1):
+        ws.cell(row, header_columns["tanggal_kunjungan"]).number_format = "yyyy-mm-dd"
+
+    numeric_limits = {
+        "harga_americano": 2_000_000,
+        "harga_kopi_susu": 2_000_000,
+        "harga_latte": 2_000_000,
+        "harga_menu_min": 2_000_000,
+        "harga_menu_max": 2_000_000,
+        "kapasitas_kursi": 10_000,
+        "jumlah_staf": 10_000,
+        "keramaian_30menit": 10_000,
+    }
+    for field, maximum in numeric_limits.items():
+        column = get_column_letter(header_columns[field])
+        validation = DataValidation(
+            type="whole",
+            operator="between",
+            formula1="0",
+            formula2=str(maximum),
+            allow_blank=True,
+            showErrorMessage=True,
+            errorTitle="Angka tidak valid",
+            error=f"Masukkan angka 0 sampai {maximum:,}.",
+            showInputMessage=True,
+            promptTitle=field,
+            prompt="Isi angka saja; harga dalam Rupiah tanpa titik/Rp.",
+        )
+        add(validation, column)
+        for row in range(2, last_row + 1):
+            ws.cell(row, header_columns[field]).number_format = "#,##0"
+    return len(ws.data_validations.dataValidation)
 
 
 def update_workbook(
@@ -149,6 +215,55 @@ def update_workbook(
             if value not in (None, "", [], {}):
                 coverage[title] += 1
 
+    survey_address_filled = 0
+    survey_category_filled = 0
+    if "Survei" in wb.sheetnames:
+        survey_ws = wb["Survei"]
+        survey_headers = {str(cell.value): cell.column for cell in survey_ws[1] if cell.value}
+        candidate_name_col = headers.get("Nama kandidat")
+        candidate_category_col = headers.get("Kategori perkiraan")
+        if candidate_name_col and "nama_tempat" in survey_headers:
+            by_name: dict[str, list[int]] = {}
+            for candidate_row in range(2, ws.max_row + 1):
+                candidate_name = ws.cell(candidate_row, candidate_name_col).value
+                if candidate_name:
+                    by_name.setdefault(str(candidate_name).strip().casefold(), []).append(candidate_row)
+
+            for survey_row in range(2, survey_ws.max_row + 1):
+                survey_name = survey_ws.cell(survey_row, survey_headers["nama_tempat"]).value
+                if not survey_name:
+                    continue
+                matches = by_name.get(str(survey_name).strip().casefold(), [])
+                # Nama cabang yang berulang tidak dicocokkan otomatis agar alamat tak tertukar.
+                if len(matches) != 1:
+                    continue
+                candidate_row = matches[0]
+                sid = ws.cell(candidate_row, headers["ID internal"]).value
+                card = cards.get(str(sid), {})
+                detail_record = details.get(str(sid), {})
+                detail = detail_record.get("detail") or {}
+
+                address_col = survey_headers.get("area_atau_alamat")
+                if address_col and not survey_ws.cell(survey_row, address_col).value:
+                    address = detail.get("alamat_detail") or card.get("alamat")
+                    if address:
+                        survey_ws.cell(survey_row, address_col, address)
+                        survey_address_filled += 1
+
+                category_col = survey_headers.get("kategori_perkiraan")
+                if category_col and not survey_ws.cell(survey_row, category_col).value and candidate_category_col:
+                    category = ws.cell(candidate_row, candidate_category_col).value
+                    if category:
+                        survey_ws.cell(survey_row, category_col, category)
+                        survey_category_filled += 1
+
+        validation_count = _add_input_validations(survey_ws, survey_headers)
+        survey_ws.freeze_panes = "C2"
+        survey_ws.auto_filter.ref = f"A1:{get_column_letter(survey_ws.max_column)}{survey_ws.max_row}"
+        coverage["Alamat survey dilengkapi dari Maps"] = survey_address_filled
+        coverage["Kategori survey dilengkapi"] = survey_category_filled
+        coverage["Validasi/dropdown di sheet Survei"] = validation_count
+
     for title, width in DETAIL_COLUMNS:
         ws.column_dimensions[get_column_letter(headers[title])].width = width
     ws.auto_filter.ref = f"A1:{get_column_letter(ws.max_column)}{ws.max_row}"
@@ -156,11 +271,11 @@ def update_workbook(
     if "Petunjuk" in wb.sheetnames:
         info = wb["Petunjuk"]["B2"]
         current = str(info.value or "")
-        extra = "Rating Maps dipisah dari rating rasa pribadi. Detail Maps bersifat internal; nomor telepon dan data reviewer tidak dikumpulkan."
+        extra = "Rating Maps dipisah dari rating rasa pribadi. Nama/alamat/kategori kandidat boleh dipakai untuk persiapan, tetapi kolom observasi harus diisi setelah kunjungan. Dropdown dan validasi angka/tanggal tersedia. Detail Maps bersifat internal; nomor telepon dan data reviewer tidak dikumpulkan."
         if extra not in current:
             info.value = f"{current} {extra}".strip()
         info.alignment = Alignment(vertical="top", wrap_text=True)
-        wb["Petunjuk"].row_dimensions[2].height = 54
+        wb["Petunjuk"].row_dimensions[2].height = 72
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(output_path)
