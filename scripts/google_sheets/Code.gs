@@ -52,6 +52,16 @@ const DATAFNB_VISIT_FIELDS = [
 function onOpen() {
   setupNameDropdown_();
   setupSurveyDropdowns_();
+  const ui = SpreadsheetApp.getUi();
+  ui.createMenu("DataFnB")
+    .addItem("Siapkan dropdown", "setupSurveiDataFnB")
+    .addToUi();
+}
+
+function setupSurveiDataFnB() {
+  setupNameDropdown_();
+  setupSurveyDropdowns_();
+  SpreadsheetApp.getUi().alert("Dropdown DataFnB sudah diperbarui.");
 }
 
 function setupSurveyDropdowns_() {
@@ -135,7 +145,12 @@ function onEdit(e) {
   const poiIdColumn = headers.indexOf("poi_id") + 1;
   const placeNameColumn = headers.indexOf("nama_tempat") + 1;
   const visitDateColumn = headers.indexOf("tanggal_kunjungan") + 1;
-  if (!surveyIdColumn || !poiIdColumn) return;
+  if (!surveyIdColumn || !poiIdColumn) {
+    SpreadsheetApp.getUi().alert(
+      "Header Survei harus memiliki kolom survei_id, poi_id, tanggal_kunjungan, dan nama_tempat. Unggah ulang survei_hp_upload.xlsx."
+    );
+    return;
+  }
 
   const startRow = Math.max(2, e.range.getRow());
   const endRow = e.range.getLastRow();
