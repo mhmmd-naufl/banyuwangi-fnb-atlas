@@ -43,6 +43,38 @@ const DATAFNB_VISIT_FIELDS = [
   "foto_ref",
 ];
 
+function onOpen() {
+  setupNameDropdown_();
+}
+
+function setupNameDropdown_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  const candidates = spreadsheet.getSheetByName(DATAFNB_CANDIDATE_SHEET);
+  const surveys = spreadsheet.getSheetByName(DATAFNB_SURVEY_SHEET);
+  if (!candidates || !surveys || candidates.getLastRow() < 2) return;
+
+  const headers = candidates
+    .getRange(1, 1, 1, candidates.getLastColumn())
+    .getDisplayValues()[0]
+    .map((value) => String(value).trim());
+  const nameColumn = headers.indexOf("nama_tempat") + 1;
+  if (!nameColumn) return;
+
+  const surveyHeaders = surveys
+    .getRange(1, 1, 1, surveys.getLastColumn())
+    .getDisplayValues()[0]
+    .map((value) => String(value).trim());
+  const surveyNameColumn = surveyHeaders.indexOf("nama_tempat") + 1;
+  if (!surveyNameColumn) return;
+
+  const rule = SpreadsheetApp.newDataValidation()
+    .requireValueInRange(candidates.getRange(2, nameColumn, candidates.getLastRow() - 1, 1), true)
+    .setAllowInvalid(false)
+    .setHelpText("Pilih nama tempat. poi_id dan alamat akan terisi otomatis.")
+    .build();
+  surveys.getRange(2, surveyNameColumn, 499, 1).setDataValidation(rule);
+}
+
 function onEdit(e) {
   if (!e || !e.range) return;
 

@@ -167,6 +167,7 @@ def buat_sheet_petunjuk(ws) -> None:
     tulis("3. Isi yang kamu tahu saja. Yang tidak tahu dikosongkan — jangan diisi 0.")
     tulis("4. Kolom ber-dropdown (ada panah kecil): pilih dari daftar.")
     tulis("5. Harga: angka saja, tanpa 'Rp' dan tanpa titik (contoh: 18000).")
+    tulis("6. Di tab Survei, pilih Nama Tempat dari dropdown. poi_id, alamat, dan kategori dipilih otomatis dari tab Kandidat.")
     tulis("6. Jangan ubah nama kolom di baris 1 supaya mudah diolah.")
     tulis()
     tulis("Aturan singkat", SUB_FONT)
