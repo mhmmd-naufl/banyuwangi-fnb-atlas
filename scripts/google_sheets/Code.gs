@@ -58,6 +58,7 @@ function onEdit(e) {
     .map((value) => String(value).trim());
   const surveyIdColumn = headers.indexOf("survei_id") + 1;
   const poiIdColumn = headers.indexOf("poi_id") + 1;
+  const placeNameColumn = headers.indexOf("nama_tempat") + 1;
   const visitDateColumn = headers.indexOf("tanggal_kunjungan") + 1;
   if (!surveyIdColumn || !poiIdColumn) return;
 
@@ -68,6 +69,7 @@ function onEdit(e) {
   const editStartColumn = e.range.getColumn();
   const editEndColumn = e.range.getLastColumn();
   const poiIdWasEdited = poiIdColumn >= editStartColumn && poiIdColumn <= editEndColumn;
+  const placeNameWasEdited = placeNameColumn >= editStartColumn && placeNameColumn <= editEndColumn;
   const rows = sheet.getRange(startRow, 1, endRow - startRow + 1, lastColumn).getValues();
   const visitColumns = DATAFNB_VISIT_FIELDS
     .map((field) => headers.indexOf(field))
@@ -75,18 +77,26 @@ function onEdit(e) {
   const visitFieldWasEdited = visitColumns.some(
     (column) => column + 1 >= editStartColumn && column + 1 <= editEndColumn
   );
-  if (!poiIdWasEdited && !visitFieldWasEdited) return;
+  if (!poiIdWasEdited && !placeNameWasEdited && !visitFieldWasEdited) return;
 
   rows.forEach((row, index) => {
     const surveyId = String(row[surveyIdColumn - 1] || "").trim();
-    const poiId = String(row[poiIdColumn - 1] || "").trim();
+    let poiId = String(row[poiIdColumn - 1] || "").trim();
+    const placeName = placeNameColumn ? String(row[placeNameColumn - 1] || "").trim() : "";
+
+    if (placeNameWasEdited && placeName) {
+      poiId = findPoiIdByName_(sheet.getParent(), placeName);
+      if (poiId) {
+        sheet.getRange(startRow + index, poiIdColumn).setValue(poiId);
+      }
+    }
     if (!poiId) return;
 
     const hasVisitInput = visitColumns.some((column) => {
       const value = row[column];
       return value !== "" && value !== null;
     });
-    const startsVisit = poiIdWasEdited || (visitFieldWasEdited && hasVisitInput);
+    const startsVisit = poiIdWasEdited || placeNameWasEdited || (visitFieldWasEdited && hasVisitInput);
     if (!surveyId && !startsVisit) return;
 
     const targetRow = startRow + index;
@@ -104,6 +114,28 @@ function onEdit(e) {
     }
     updateCandidateProgress_(poiId);
   });
+}
+
+function findPoiIdByName_(spreadsheet, placeName) {
+  const candidates = spreadsheet.getSheetByName(DATAFNB_CANDIDATE_SHEET);
+  if (!candidates || candidates.getLastRow() < 2) return "";
+
+  const headers = candidates
+    .getRange(1, 1, 1, candidates.getLastColumn())
+    .getDisplayValues()[0]
+    .map((value) => String(value).trim());
+  const poiIdColumn = headers.indexOf("poi_id") + 1;
+  const nameColumn = headers.indexOf("nama_tempat") + 1;
+  if (!poiIdColumn || !nameColumn) return "";
+
+  const rows = candidates
+    .getRange(2, 1, candidates.getLastRow() - 1, candidates.getLastColumn())
+    .getValues();
+  const match = rows.find((row) => {
+    const candidateName = String(row[nameColumn - 1] || "").trim();
+    return candidateName === placeName;
+  });
+  return match ? String(match[poiIdColumn - 1] || "").trim() : "";
 }
 
 function fillSurveyFromCandidate_(spreadsheet, surveySheet, surveyRow, poiId, surveyHeaders) {
@@ -125,7 +157,7 @@ function fillSurveyFromCandidate_(spreadsheet, surveySheet, surveyRow, poiId, su
   );
   if (!match) return;
 
-  const alwaysRefresh = new Set(["nama_tempat", "area_atau_alamat", "kategori_perkiraan"]);
+  const alwaysRefresh = new Set(["nama_tempat", "area_atau_alamat", "kategori_perkiraan", "latitude", "longitude"]);
   const neverCopy = new Set([
     "poi_id",
     "survei_id",
