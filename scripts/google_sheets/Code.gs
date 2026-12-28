@@ -8,6 +8,12 @@
  */
 const DATAFNB_SURVEY_SHEET = "Survei";
 const DATAFNB_CANDIDATE_SHEET = "Kandidat";
+const DATAFNB_MULTI_SELECT_FIELDS = new Set([
+  "metode_seduh",
+  "biji_kopi",
+  "segmen_pengunjung",
+  "speciality_tags",
+]);
 const DATAFNB_VISIT_FIELDS = [
   "tanggal_kunjungan",
   "kategori_perkiraan",
@@ -45,6 +51,43 @@ const DATAFNB_VISIT_FIELDS = [
 
 function onOpen() {
   setupNameDropdown_();
+  setupSurveyDropdowns_();
+}
+
+function setupSurveyDropdowns_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  const candidates = spreadsheet.getSheetByName(DATAFNB_CANDIDATE_SHEET);
+  const surveys = spreadsheet.getSheetByName(DATAFNB_SURVEY_SHEET);
+  if (!candidates || !surveys) return;
+
+  const surveyHeaders = surveys
+    .getRange(1, 1, 1, surveys.getLastColumn())
+    .getDisplayValues()[0]
+    .map((value) => String(value).trim());
+  const multiRanges = {
+    metode_seduh: ["V60", "tubruk", "espresso", "French_press", "moka_pot", "cold_brew"],
+    biji_kopi: ["lokal_Ijen", "biji_lokal", "arabika", "robusta", "blend", "single_origin"],
+    segmen_pengunjung: ["pelajar", "mahasiswa", "pekerja_remote", "keluarga", "wisatawan", "nongkrong", "komunitas"],
+    speciality_tags: [
+      "specialty_coffee", "espresso_based", "kopi_susu_signature", "kopi_susu_aren",
+      "roastery_sendiri", "biji_lokal", "single_origin", "cold_brew", "non_kopi_lengkap",
+      "wifi_kerja", "nongkrong", "keluarga", "romantis", "outdoor", "view_alam",
+      "live_music", "pet_friendly", "smoking_area", "meeting_room", "kids_friendly",
+      "buka_malam", "buka_24_jam", "parkir_luas", "angkringan_malam",
+      "ada_makanan_berat", "pastry_bakery", "dessert", "menu_lokal",
+    ],
+  };
+
+  Object.entries(multiRanges).forEach(([field, values]) => {
+    const column = surveyHeaders.indexOf(field) + 1;
+    if (!column) return;
+    const rule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(values, true)
+      .setAllowInvalid(false)
+      .setHelpText("Pilih satu opsi; pilihan berikutnya akan digabung dengan ;.")
+      .build();
+    surveys.getRange(2, column, 499, 1).setDataValidation(rule);
+  });
 }
 
 function setupNameDropdown_() {
@@ -109,9 +152,15 @@ function onEdit(e) {
   const visitFieldWasEdited = visitColumns.some(
     (column) => column + 1 >= editStartColumn && column + 1 <= editEndColumn
   );
-  if (!poiIdWasEdited && !placeNameWasEdited && !visitFieldWasEdited) return;
+  const multiFieldWasEdited = DATAFNB_MULTI_SELECT_FIELDS.has(
+    headers[editStartColumn - 1]
+  );
+  if (!poiIdWasEdited && !placeNameWasEdited && !visitFieldWasEdited && !multiFieldWasEdited) return;
 
   rows.forEach((row, index) => {
+    const targetRow = startRow + index;
+    appendMultiSelect_(sheet, headers, targetRow, e.range, e.oldValue);
+
     const surveyId = String(row[surveyIdColumn - 1] || "").trim();
     let poiId = String(row[poiIdColumn - 1] || "").trim();
     const placeName = placeNameColumn ? String(row[placeNameColumn - 1] || "").trim() : "";
@@ -131,7 +180,6 @@ function onEdit(e) {
     const startsVisit = poiIdWasEdited || placeNameWasEdited || (visitFieldWasEdited && hasVisitInput);
     if (!surveyId && !startsVisit) return;
 
-    const targetRow = startRow + index;
     fillSurveyFromCandidate_(sheet.getParent(), sheet, targetRow, poiId, headers);
     if (!surveyId) {
       sheet
@@ -146,6 +194,24 @@ function onEdit(e) {
     }
     updateCandidateProgress_(poiId);
   });
+}
+
+function appendMultiSelect_(sheet, headers, targetRow, editRange, oldValue) {
+  const editColumn = editRange.getColumn();
+  const field = headers[editColumn - 1];
+  if (!DATAFNB_MULTI_SELECT_FIELDS.has(field)) return;
+
+  const editedValue = String(editRange.getValue() || "").trim();
+  if (!editedValue || editedValue.includes(";")) return;
+
+  const previous = String(oldValue || "").trim();
+  const oldValues = previous
+    ? previous.split(";").map((value) => value.trim()).filter(Boolean)
+    : [];
+  const selectedValues = oldValues.includes(editedValue)
+    ? oldValues
+    : oldValues.concat([editedValue]);
+  sheet.getRange(targetRow, editColumn).setValue(selectedValues.join(";"));
 }
 
 function findPoiIdByName_(spreadsheet, placeName) {

@@ -32,9 +32,6 @@ FORMAT_TEMPAT = [
     "takeaway_kiosk",
     "drive_thru",
     "gerobak",
-    "container",
-    "rooftop",
-    "tenant_food_court",
     "angkringan",
     "unknown",
 ]
@@ -42,11 +39,11 @@ TAGS = [
     "specialty_coffee", "espresso_based", "kopi_susu_signature", "kopi_susu_aren",
     "roastery_sendiri", "biji_lokal", "single_origin", "cold_brew", "non_kopi_lengkap",
     "wifi_kerja", "nongkrong", "keluarga", "romantis", "outdoor", "view_alam",
-    "live_music", "pet_friendly", "smoking_area", "private_room", "meeting_room",
-    "kids_friendly", "buka_malam", "buka_24_jam", "parkir_luas", "angkringan_malam",
+    "live_music", "pet_friendly", "smoking_area", "meeting_room", "kids_friendly",
+    "buka_malam", "buka_24_jam", "parkir_luas", "angkringan_malam",
     "ada_makanan_berat", "pastry_bakery", "dessert", "menu_lokal",
 ]
-SEGMEN = ["pelajar", "mahasiswa", "pekerja remote", "keluarga", "wisatawan", "nongkrong", "komunitas"]
+SEGMEN = ["pelajar", "mahasiswa", "pekerja_remote", "keluarga", "wisatawan", "nongkrong", "komunitas"]
 
 ADA_TIDAK = ["ada", "tidak ada"]
 PUNYA_TIDAK = ["punya", "tidak punya"]
@@ -78,14 +75,14 @@ KOLOM: list[tuple[str, int, list[str] | None, str, str]] = [
     ("jam_buka_aktual", 16, None, "Jam buka saat kunjungan", "10.00-23.00"),
     ("jumlah_staf", 10, None, "Perkiraan jumlah staf", "3"),
     ("mesin_espresso", 13, PUNYA_TIDAK, "Punya mesin espresso?", "punya"),
-    ("metode_seduh", 18, None, "Manual brew yang ditawarkan", "V60;tubruk"),
-    ("biji_kopi", 18, None, "Info biji kopi", "lokal Ijen"),
+    ("metode_seduh", 18, ["V60", "tubruk", "espresso", "French_press", "moka_pot", "cold_brew"], "Pilih satu atau beberapa metode seduh", "V60;tubruk"),
+    ("biji_kopi", 18, ["lokal_Ijen", "biji_lokal", "arabika", "robusta", "blend", "single_origin"], "Pilih satu atau beberapa jenis biji", "lokal_Ijen"),
     ("menu_signature", 24, None, "Menu andalan/terlaris", "Es Kopi Susu Aren"),
     ("keramaian_30menit", 14, None, "Perkiraan pengunjung datang / 30 menit", "12"),
-    ("segmen_pengunjung", 26, None, "Segmen yang terlihat, pisah ';'", "pekerja remote;pelajar"),
+    ("segmen_pengunjung", 26, SEGMEN, "Pilih satu atau beberapa segmen", "pekerja_remote;pelajar"),
     ("noise", 10, ["tenang", "sedang", "ramai"], "Tingkat kebisingan", "sedang"),
     ("rating_rasa_1_5", 11, ["1", "2", "3", "4", "5"], "Penilaian pribadi rasa kopi", "4"),
-    ("speciality_tags", 38, None, "Tag kekhasan, pisah ';' (lihat sheet Daftar)", "specialty_coffee;wifi_kerja;outdoor"),
+    ("speciality_tags", 38, TAGS, "Pilih satu atau beberapa speciality", "specialty_coffee;wifi_kerja;outdoor"),
     ("catatan", 36, None, "Hal menarik / pembeda", "barista ramah, ada kelas seduh"),
     ("foto_ref", 22, None, "Nama file foto (opsional)", "foto/kopi_contoh_menu.jpg"),
 ]
@@ -168,6 +165,7 @@ def buat_sheet_petunjuk(ws) -> None:
     tulis("4. Kolom ber-dropdown (ada panah kecil): pilih dari daftar.")
     tulis("5. Harga: angka saja, tanpa 'Rp' dan tanpa titik (contoh: 18000).")
     tulis("6. Di tab Survei, pilih Nama Tempat dari dropdown. poi_id, alamat, dan kategori dipilih otomatis dari tab Kandidat.")
+    tulis("7. Kolom multi-pilih (metode seduh, biji kopi, segmen pengunjung, speciality tags): pilih opsi berulang; hasil digabung dengan ;.")
     tulis("6. Jangan ubah nama kolom di baris 1 supaya mudah diolah.")
     tulis()
     tulis("Aturan singkat", SUB_FONT)
